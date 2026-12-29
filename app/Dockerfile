@@ -4,6 +4,8 @@ WORKDIR /srv
 COPY requirements.txt .
 RUN --mount=type=cache,target=/root/.cache/pip pip install --root-user-action=ignore -r requirements.txt
 RUN useradd --system --uid 10001 studio
+# The first mount of the video volume copies this owner.
+RUN mkdir /videos && chown studio /videos
 COPY migrations/ migrations/
 COPY studio/ studio/
 

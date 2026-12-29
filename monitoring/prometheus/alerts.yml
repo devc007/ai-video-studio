@@ -92,3 +92,40 @@ groups:
         annotations:
           summary: "{{ $labels.name }} does not answer"
           runbook: docs/ALERTS.md#dependencydown
+
+  - name: security
+    rules:
+      - alert: AbnormalRequestVolume
+        expr: sum(increase(studio_edge_blocked_total{reason="rate_limit"}[2m])) > 100
+        labels: {severity: warning, team: security}
+        annotations:
+          summary: "The edge rejected {{ $value | printf \"%.0f\" }} requests above the rate limit in 2 minutes"
+          runbook: docs/ALERTS.md#abnormalrequestvolume
+
+      - alert: RepeatedAccessDenied
+        expr: sum(increase(studio_access_denied_total[5m])) >= 10
+        labels: {severity: critical, team: security}
+        annotations:
+          summary: "{{ $value | printf \"%.0f\" }} requests for jobs or admin functions of other users in 5 minutes"
+          runbook: docs/ALERTS.md#repeatedaccessdenied
+
+      - alert: PasswordGuessing
+        expr: increase(studio_login_failures_total[5m]) >= 10
+        labels: {severity: warning, team: security}
+        annotations:
+          summary: "{{ $value | printf \"%.0f\" }} failed logins in 5 minutes"
+          runbook: docs/ALERTS.md#passwordguessing
+
+      - alert: BulkExtraction
+        expr: increase(studio_extraction_blocked_total[5m]) > 0 or increase(studio_edge_blocked_total{reason="honeypot"}[5m]) > 0
+        labels: {severity: warning, team: security}
+        annotations:
+          summary: A client tried to copy many templates or opened the hidden trap address
+          runbook: docs/ALERTS.md#bulkextraction
+
+      - alert: AdminActivity
+        expr: increase(studio_admin_requests_total[5m]) > 0
+        labels: {severity: info, team: security}
+        annotations:
+          summary: An admin function was used. Confirm that this was planned
+          runbook: docs/ALERTS.md#adminactivity

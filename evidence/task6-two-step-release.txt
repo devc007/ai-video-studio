@@ -1,0 +1,44 @@
+### Step 1: v6 adds the new logins
+[18:34:23] Build v6
+[18:34:24] Start v6 (old version: v5)
+  PASS  API is available with the correct version: {'status': 'ok', 'version': 'v6'}
+  PASS  Frontend uses a relative API address: /api
+  PASS  Sign-up works
+  PASS  Generate Video returns a job ID: ceeffc7e-82ce-4d6a-9952-b4ff449c1a53
+  PASS  The worker processes the job: running
+  PASS  All 6 main services are healthy
+[18:34:57] DEPLOYED v6
+exit 0
+
+### Rollback check: v5 must work with the new database
+[18:34:57] Roll back: v6 -> v5
+  PASS  API is available with the correct version: {'status': 'ok', 'version': 'v5'}
+  PASS  Frontend uses a relative API address: /api
+  PASS  Sign-up works
+  PASS  Generate Video returns a job ID: ce277cba-6990-40e8-b1e7-037fd562eed6
+  PASS  The worker processes the job: running
+  PASS  All 6 main services are healthy
+[18:35:40] ROLLED BACK to v5
+exit 0
+
+### Forward again
+[18:35:40] Roll back: v5 -> v6
+  PASS  API is available with the correct version: {'status': 'ok', 'version': 'v6'}
+  PASS  Frontend uses a relative API address: /api
+  PASS  Sign-up works
+  PASS  Generate Video returns a job ID: 92f9feac-6299-41ab-910c-cb8fcf0c5fed
+  PASS  The worker processes the job: running
+  PASS  All 6 main services are healthy
+[18:36:13] ROLLED BACK to v6
+exit 0
+
+### Step 2: v7 removes the old login
+[18:36:42] Build v7
+[18:36:43] Start v7 (old version: v6)
+  PASS  API is available with the correct version: {'status': 'ok', 'version': 'v7'}
+  PASS  Frontend uses a relative API address: /api
+  PASS  Sign-up works
+  PASS  Generate Video returns a job ID: 67e01f41-1a9f-4335-ba95-ad60d8611533
+  PASS  The worker processes the job: running
+  PASS  All 6 main services are healthy
+[18:37:26] DEPLOYED v7

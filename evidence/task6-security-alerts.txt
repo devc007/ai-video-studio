@@ -1,0 +1,9 @@
+Security alerts received in planned tests, 29 December 2026 (UTC), version v7
+13:10:09 firing AbnormalRequestVolume: The edge rejected 297 requests above the rate limit in 2 minutes
+13:10:09 firing PasswordGuessing: 16 failed logins in 5 minutes
+13:12:09 resolved AbnormalRequestVolume: The edge rejected 297 requests above the rate limit in 2 minutes
+13:13:08 firing BulkExtraction: A client tried to copy many templates or opened the hidden trap address
+13:14:09 firing BulkExtraction: A client tried to copy many templates or opened the hidden trap address
+13:14:28 firing RepeatedAccessDenied: 17 requests for jobs or admin functions of other users in 5 minutes
+13:14:28 firing AdminActivity: An admin function was used. Confirm that this was planned
+13:15:09 resolved PasswordGuessing: 16 failed logins in 5 minutes

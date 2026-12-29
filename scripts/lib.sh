@@ -29,6 +29,8 @@ all_healthy() {
 activate() {
   sed -i "s/^APP_VERSION=.*/APP_VERSION=$1/" .env
   APP_VERSION="$1" docker compose up -d --no-build --quiet-pull 2>&1 | grep -E 'Error|unhealthy|failed' || true
+  # Read changed alert rules. These containers do not restart when only a file changes.
+  docker compose kill -s SIGHUP prometheus alertmanager >/dev/null 2>&1 || true
   python3 scripts/smoke_test.py --version "$1" --url "http://127.0.0.1:$(setting HTTP_PORT)" &&
     all_healthy
 }

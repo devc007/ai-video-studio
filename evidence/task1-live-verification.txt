@@ -3,25 +3,26 @@
 [    0s] PASS  Redis is not reachable from localhost | 6379
 [    0s] PASS  API is not reachable from localhost | 8000
 [    0s] PASS  A request without a session is rejected | 401
-[    3s] PASS  Generate returns a job ID in less than 1 second | 29 ms
+[    3s] PASS  Generate returns a job ID in less than 1 second | 19 ms
 [    3s] PASS  A second click with the same key makes no new job
 [    3s] PASS  Another user cannot read the job | 404
-[    8s] PASS  Both jobs run
-[    8s] KILL  docker compose kill -s SIGKILL worker
-[    8s] PASS  The credit stays reserved while no worker runs | {'email': 'verify-a297869a67a8@example.test', 'available': 9, 'reserved': 1}
-[   11s] START workers again
-[   47s] PASS  The interrupted job succeeds | succeeded
-[   47s] PASS  The reconciler recovered it | recoveries=1
-[   48s] PASS  The worker continued the same provider job, so there is no second cost | sim_1798540512_39_ok_cf9032a0
-[   48s] PASS  Success charged exactly 1 credit | {'email': 'verify-a297869a67a8@example.test', 'available': 9, 'reserved': 0}
-[   72s] PASS  The failed job charged 0 credits | {'email': 'verify-1b3b04298f19@example.test', 'available': 10, 'reserved': 0}
-[   72s]       Interrupted job ledger: reserve -> charge
-[   72s]       Failed job ledger: reserve -> release
-[   72s] TRACE of job 3129566a-5297-498e-b722-fadc068be308 in the JSON logs
-[   72s]       10:35:12 worker     job_started request_id=c7c00f05
-[   72s]       10:35:12 api        job_created request_id=c7c00f05
-[   72s]       10:35:45 reconciler job_recovered request_id=c7c00f05
-[   72s]       10:35:45 worker     job_resumed request_id=c7c00f05
-[   72s]       10:35:55 worker     job_succeeded request_id=c7c00f05
-[   72s]       10:35:45 reconciler job_enqueued request_id=c7c00f05
-[   75s] ALL CHECKS PASSED
+[    7s] PASS  Both jobs run
+[    7s] KILL  docker compose kill -s SIGKILL worker
+[    8s] PASS  The credit stays reserved while no worker runs | {'email': 'verify-c2c488bdff11@example.test', 'available': 9, 'reserved': 1}
+[   10s] START workers again
+[   91s] PASS  The interrupted job succeeds | succeeded
+[   92s] PASS  The reconciler recovered it | recoveries=1
+[   92s] PASS  The worker continued the same provider job, so there is no second cost | sim_1798550482_86_ok_83abb3e7
+[   92s] PASS  Success charged exactly 1 credit | {'email': 'verify-c2c488bdff11@example.test', 'available': 9, 'reserved': 0}
+[   92s] PASS  The failed job charged 0 credits | {'email': 'verify-f09065885cba@example.test', 'available': 10, 'reserved': 0}
+[   92s]       Interrupted job ledger: reserve -> charge
+[   92s]       Failed job ledger: reserve -> release
+[   92s] TRACE of job e41cde31-48be-4cd9-a030-249f925908ac in the JSON logs
+[   92s]       13:21:22 worker     job_started request_id=fd857f53
+[   92s]       13:21:59 worker     job_resumed request_id=fd857f53
+[   92s]       13:22:49 worker     job_succeeded request_id=fd857f53
+[   92s]       13:21:59 reconciler job_recovered request_id=fd857f53
+[   92s]       13:21:59 reconciler job_enqueued request_id=fd857f53
+[   92s]       13:21:22 api        job_created request_id=fd857f53
+[   92s]       13:21:22 api        access_denied request_id=
+[   95s] ALL CHECKS PASSED

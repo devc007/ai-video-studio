@@ -1,0 +1,53 @@
+Target http://127.0.0.1:8080, version v5, 2026-12-29 17:51:38 IST
+
+--- Access control
+PASS  A1  A user cannot read the job of another user
+            other user: 404, owner: 200, other user's list: []
+PASS  A2  Private routes need a login
+            {'/me': 401, '/jobs': 401, '/jobs/35e40579-ef89-47df-8ae8-9d6cd3982ef3': 401, '/templates': 404, '/admin/overview': 404}
+PASS  A3  Forged session tokens are rejected
+            {'no algorithm': 401, 'changed user': 401, 'empty signature': 401}
+FAIL  A4  A copied session does not work after logout
+            GET /api/me after logout: 200
+N/A   A5  A normal user cannot use admin functions
+            status 404
+--- Database permissions
+FAIL  D1  Row Level Security: the API login sees no jobs without a user
+            visible jobs: 26
+FAIL  D2  With a user, the API login sees only the jobs of that user
+            26 own, 25 other
+FAIL  D3  The API login cannot read the password table
+            154
+FAIL  D4  The worker login cannot read the password table
+            154
+N/A   D5  The API login cannot read the internal prompts  [corrected: this version has no templates table, the test script was wrong]
+                                                       ^
+--- Queue and files
+FAIL  Q1  The worker refuses a function that is not on its list
+            platform.node (harmless) in the queue: JobStatus.FINISHED
+N/A   Q2  A user cannot download the video of another user
+            other user: 404
+--- Exposed information
+PASS  E1  The frontend files contain no secrets or internal addresses
+            5738 characters examined, found: nothing
+PASS  E2  API replies contain no internal fields
+            found: nothing
+FAIL  E3  Validation errors do not repeat the password
+            {"detail":[{"type":"string_too_short","loc":["body","password"],"msg":"String should have at least 10 characters","input":"short-pw","ctx":{"min_lengt
+FAIL  E4  Paths that do not exist are not answered with 200
+            {'/.env': 200, '/.git/config': 200, '/metrics': 200, '/wp-login.php': 200, '/docs': 200}
+FAIL  E5  API replies have security headers and are not cached
+            missing: ['Cache-Control']
+PASS  E6  Internal services have no open port
+            {'API': False, 'metrics': False, 'Postgres': False, 'Redis': False}
+--- Edge and abuse controls (last, because they start the rate limits)
+FAIL  L1  Sign-up without the bot challenge is rejected
+            status 201
+FAIL  L2  Declared scrapers and scanners are blocked
+            {'Scrapy/2.11': 200, 'GPTBot/1.2': 200, 'sqlmap/1.8': 200}
+FAIL  L3  A burst of 300 requests from one client is limited
+            {200: 300}
+FAIL  L4  30 wrong passwords for one account are stopped
+            {401: 30}
+
+RESULT  6 pass, 13 fail, 3 not applicable  [corrected, see D5]

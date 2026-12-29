@@ -15,5 +15,7 @@ scrape_configs:
     static_configs: [{targets: ["reconciler:9100"]}]
   - job_name: probe
     static_configs: [{targets: ["probe:9100"]}]
+  - job_name: edge
+    static_configs: [{targets: ["proxy:9100"]}]
   - job_name: alertmanager
     static_configs: [{targets: ["alertmanager:9093"]}]

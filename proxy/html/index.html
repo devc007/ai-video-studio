@@ -33,7 +33,15 @@
       <div><strong id="available">0</strong> available credits</div>
       <div><strong id="reserved">0</strong> reserved credits</div>
     </div>
+    <h2>Templates</h2>
+    <div id="templates" class="cards"></div>
+    <div class="row">
+      <button id="previous" type="button" class="second">Previous</button>
+      <span id="page"></span>
+      <button id="next" type="button" class="second">Next</button>
+    </div>
     <form id="generate-form">
+      <p>Template: <strong id="chosen">none</strong></p>
       <label>Product description
         <textarea id="prompt" rows="3" minlength="3" maxlength="500" required></textarea>
       </label>
@@ -41,7 +49,7 @@
     </form>
     <h2>Your jobs</h2>
     <table>
-      <thead><tr><th>Job</th><th>Description</th><th>Status</th><th>Attempts</th></tr></thead>
+      <thead><tr><th>Job</th><th>Description</th><th>Status</th><th>Attempts</th><th>Video</th></tr></thead>
       <tbody id="jobs"></tbody>
     </table>
   </section>

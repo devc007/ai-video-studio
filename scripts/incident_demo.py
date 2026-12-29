@@ -8,7 +8,6 @@
 """
 import json
 import re
-import secrets
 import subprocess
 import tempfile
 import time
@@ -17,6 +16,8 @@ import urllib.parse
 import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
+
+from studio_client import Client
 
 ROOT = Path(__file__).resolve().parent.parent
 PORT = re.search(r"^HTTP_PORT=(\d+)", (ROOT / ".env").read_text(), re.M).group(1)
@@ -75,7 +76,7 @@ with tempfile.TemporaryDirectory() as folder:
     subprocess.run(["docker", "build", "-q", "-t", "ai-video-studio-proxy:incident-demo",
                     f"{folder}/proxy"], check=True, capture_output=True)
     try:
-        compose("up", "-d", "--no-build", "--no-deps", "proxy",
+        compose("up", "-d", "--no-build", "--no-deps", "proxy", "edge-metrics",
                 files=("-f", "docker-compose.yml", "-f", str(override)))
         start = datetime.now(timezone.utc)
         since = start.strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -86,8 +87,7 @@ with tempfile.TemporaryDirectory() as folder:
         note(f"The live page calls {address}")
         seen = {}
         while time.time() - start.timestamp() < LIMIT + 30 and not WANTED <= seen.keys():
-            post(f"{SITE}/api/signup", {"email": f"incident-{secrets.token_hex(6)}@example.test",
-                                        "password": secrets.token_hex(12)})
+            Client(SITE).signup("incident")
             signups += 1
             try:
                 post(f"{address}/generate", {"prompt": "fictional"})
@@ -104,7 +104,7 @@ with tempfile.TemporaryDirectory() as folder:
             note(f"{'PASS' if ok else 'FAIL'}  {name} in less than 5 minutes")
     finally:
         restored = datetime.now(timezone.utc)
-        compose("up", "-d", "--no-build", "--no-deps", "proxy")
+        compose("up", "-d", "--no-build", "--no-deps", "proxy", "edge-metrics")
         note("The good frontend is live again")
 
 since = restored.strftime("%Y-%m-%dT%H:%M:%SZ")

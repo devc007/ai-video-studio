@@ -1,4 +1,5 @@
 """Tests use a real Postgres and Redis. Only the video provider is simulated."""
+import hashlib
 import os
 import time
 import uuid
@@ -8,8 +9,8 @@ import psycopg
 import pytest
 from fastapi.testclient import TestClient
 
-from studio import config, jobs, provider, queueing, reconciler, worker
-from studio.db import tx
+from studio import auth, config, jobs, provider, queueing, reconciler, worker
+from studio.db import tx, user_tx
 from studio.main import app
 
 
@@ -26,14 +27,33 @@ def clean_queue_and_check_credits(server):
     assert jobs.credit_mismatches() == [], "A balance does not agree with the ledger"
 
 
+def signup_body(client):
+    task = client.get("/api/challenge").json()
+    n = 0
+    while hashlib.sha256(f"{task['challenge']}:{n}".encode()).digest()[0] >> (8 - task["bits"]):
+        n += 1
+    return {"email": f"{uuid.uuid4().hex}@example.test", "password": "fictional-password",
+            "challenge": task["challenge"], "answer": str(n)}
+
+
 @pytest.fixture
 def new_user(server):
     def make():
         client = TestClient(app)
-        body = {"email": f"{uuid.uuid4().hex}@example.test", "password": "fictional-password"}
+        body = signup_body(client)
         assert client.post("/api/signup", json=body).status_code == 201
+        client.email = body["email"]
         return client
     return make
+
+
+def user_id(client):
+    return auth.jwt.decode(client.cookies["session"], options={"verify_signature": False})["sub"]
+
+
+def owner_sql(statement, *values):
+    with psycopg.connect(os.environ["OWNER_DATABASE_URL"]) as conn:
+        return conn.execute(statement, values)
 
 
 @pytest.fixture
@@ -169,7 +189,7 @@ def test_crash_continues_the_same_provider_job(user):
     job_id = generate(user).json()["job_id"]
     job = jobs.claim(job_id)
     attempt = jobs.open_attempt(job, provider.NAME)
-    paid_id = provider.submit(job["prompt"], 1)
+    paid_id = provider.submit(job["prompt"], "", 1)
     jobs.save_provider_job_id(attempt["id"], paid_id)
     queueing.redis().flushdb()
     make_stale(job_id)  # the worker died here
@@ -260,17 +280,123 @@ def test_database_blocks_a_second_settlement(user):
                             SELECT user_id, id, 'release', 1 FROM jobs WHERE id = %s""", (job_id,))
 
 
-@pytest.mark.parametrize("statement", [
-    "DELETE FROM jobs",
-    "UPDATE credit_ledger SET amount = 100",
-    "DELETE FROM credit_ledger",
-    "UPDATE users SET role = 'admin'",
-    "DROP TABLE jobs",
+@pytest.mark.parametrize("login, statement", [
+    ("API", "DELETE FROM jobs"),
+    ("API", "UPDATE jobs SET status = 'succeeded'"),
+    ("API", "UPDATE credit_ledger SET amount = 100"),
+    ("API", "SELECT password_hash FROM users"),
+    ("API", "SELECT internal_prompt FROM templates"),
+    ("API", "SELECT * FROM audit_log"),
+    ("API", "DROP TABLE jobs"),
+    ("WORKER", "SELECT email FROM users"),
+    ("WORKER", "DELETE FROM credit_ledger"),
+    ("WORKER", "SELECT * FROM auth_find('x@example.test')"),
 ])
-def test_app_role_has_limited_access(statement):
-    with psycopg.connect(os.environ["DATABASE_URL"]) as conn:
+def test_database_logins_have_limited_access(login, statement):
+    with psycopg.connect(os.environ[f"{login}_DATABASE_URL"]) as conn:
         with pytest.raises(psycopg.errors.InsufficientPrivilege):
             conn.execute(statement)
+
+
+def test_row_level_security_isolates_users(new_user):
+    """Even a query without a WHERE clause gets only the rows of the current user."""
+    owner, other = new_user(), new_user()
+    generate(owner)
+    for table in ("jobs", "credit_accounts", "credit_ledger"):
+        with user_tx(user_id(owner)) as conn:
+            rows = conn.execute(f"SELECT user_id FROM {table}").fetchall()
+            assert rows and {str(row["user_id"]) for row in rows} == {user_id(owner)}
+        with user_tx(user_id(other)) as conn:
+            assert user_id(owner) not in {str(r["user_id"]) for r in conn.execute(f"SELECT user_id FROM {table}")}
+    with psycopg.connect(os.environ["API_DATABASE_URL"]) as conn:
+        assert conn.execute("SELECT count(*) FROM jobs").fetchone()[0] == 0, "No user means no rows"
+
+
+@pytest.mark.parametrize("statement", [
+    "UPDATE credit_accounts SET available = available + 100",
+    "INSERT INTO credit_ledger (user_id, entry_type, amount) VALUES (app_user_id(), 'grant', 100)",
+])
+def test_api_login_cannot_create_credits(user, statement):
+    with pytest.raises(psycopg.errors.InsufficientPrivilege):
+        with user_tx(user_id(user)) as conn:
+            conn.execute(statement)
+
+
+# --- Security ---
+
+def test_logout_cancels_a_copied_session(user):
+    copied = user.cookies["session"]
+    assert user.post("/api/logout").status_code == 204
+    assert TestClient(app, cookies={"session": copied}).get("/api/me").status_code == 401
+
+
+def test_signup_challenge_works_once(server):
+    client = TestClient(app)
+    body = signup_body(client)
+    assert client.post("/api/signup", json={**body, "answer": "x"}).status_code == 403
+    assert client.post("/api/signup", json=body).status_code == 201
+    assert client.post("/api/signup", json={**body, "email": "second@example.test"}).status_code == 403
+    forged = body["challenge"][:-1] + ("0" if body["challenge"][-1] != "0" else "1")
+    assert client.post("/api/signup", json={**body, "challenge": forged}).status_code == 403
+
+
+def test_password_guessing_is_stopped(user):
+    login = {"email": user.email, "password": "wrong-password-1"}
+    codes = [TestClient(app).post("/api/login", json=login).status_code for _ in range(12)]
+    assert codes == [401] * config.LOGIN_FAILURES_MAX + [429] * 2
+
+
+def test_validation_error_does_not_repeat_the_password(server):
+    reply = server.post("/api/login", json={"email": "x@example.test", "password": "short-pw"})
+    assert reply.status_code == 422 and "short-pw" not in reply.text
+
+
+def test_templates_show_no_internal_prompt_and_have_a_limit(user):
+    first = user.get("/api/templates?page=1")
+    assert set(first.json()["items"][0]) == {"id", "name", "category", "description"}
+    codes = [user.get(f"/api/templates?page={page}").status_code for page in range(1, 11)]
+    assert codes == [200] * 6 + [429] * 4, "72 different templates in one hour"
+    assert user.get("/api/templates?page=1").status_code == 200, "A page that was read before is free"
+
+
+def test_job_with_a_template(user):
+    template = user.get("/api/templates").json()["items"][0]["id"]
+    body = {"prompt": "fictional lamp", "template_id": template}
+    reply = user.post("/api/generate", json=body, headers={"Idempotency-Key": uuid.uuid4().hex})
+    assert worker.run_generation(reply.json()["job_id"]) == "succeeded"
+    assert "INTERNAL" in jobs.internal_prompt(template)
+    assert "INTERNAL" not in user.get("/api/jobs").text
+    missing = user.post("/api/generate", json={**body, "template_id": str(uuid.uuid4())},
+                        headers={"Idempotency-Key": uuid.uuid4().hex})
+    assert missing.status_code == 404
+
+
+def test_only_the_owner_gets_the_video(new_user):
+    owner, other = new_user(), new_user()
+    job_id = generate(owner).json()["job_id"]
+    assert owner.get(f"/api/jobs/{job_id}/video").status_code == 404
+    worker.run_generation(job_id)
+    assert "SIMULATED" in owner.get(status(owner, job_id)["result_url"]).text
+    assert other.get(f"/api/jobs/{job_id}/video").status_code == 404
+    assert TestClient(app).get(f"/api/jobs/{job_id}/video").status_code == 401
+
+
+def test_admin_function_needs_the_admin_role_and_is_recorded(new_user):
+    normal, admin = new_user(), new_user()
+    assert normal.get("/api/admin/overview").status_code == 403
+    owner_sql("UPDATE users SET role = 'admin' WHERE email = %s", admin.email)
+    assert admin.get("/api/admin/overview").json()["users"] >= 2
+    with psycopg.connect(os.environ["OWNER_DATABASE_URL"]) as conn:
+        actors = [str(row[0]) for row in conn.execute("SELECT actor_id FROM audit_log")]
+    assert user_id(admin) in actors and user_id(normal) not in actors
+
+
+def test_worker_refuses_other_functions(server):
+    allowed = queueing.queue().enqueue(worker.ALLOWED_FUNCTION, "x")
+    foreign = queueing.queue().enqueue("platform.node")
+    callback = queueing.queue().enqueue(worker.ALLOWED_FUNCTION, "x")
+    callback._success_callback_name = "platform.node"
+    assert [worker.message_allowed(m) for m in (allowed, foreign, callback)] == [True, False, False]
 
 
 # --- Monitoring ---

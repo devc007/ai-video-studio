@@ -1,0 +1,15 @@
+Date: 2026-12-29 18:42:21 IST, version v7, target: this machine only
+
+Controls OFF  (18:42:42)
+  1. Honest scraper (says 'Scrapy')              0 of 120 templates   10 x 403
+  2. Bot that says it is Chrome, one account   120 of 120 templates   10 x 200   0.1 s
+  3. Flood: 400 API requests, 20 at a time     400 x 200   1.5 s
+  4. Same bot with two accounts                120 of 120 templates
+  5. Hidden trap address                       status 404
+
+Controls ON  (18:43:10)
+  1. Honest scraper (says 'Scrapy')              0 of 120 templates   10 x 403
+  2. Bot that says it is Chrome, one account    72 of 120 templates   6 x 200, 4 x 429   0.1 s
+  3. Flood: 400 API requests, 20 at a time     37 x 200, 363 x 429   0.5 s
+  4. Same bot with two accounts                120 of 120 templates
+  5. Hidden trap address                       status 404

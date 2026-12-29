@@ -4,12 +4,32 @@ import time
 import uuid
 from pathlib import Path
 
-from rq import Worker
+from rq import Worker as RqWorker
 from rq.serializers import JSONSerializer
 
 from . import config, jobs, log, provider, queueing
 
 NAME_FILE = Path("/tmp/worker-name")
+ALLOWED_FUNCTION = "studio.worker.run_generation"
+
+
+def message_allowed(message) -> bool:
+    """A queue message contains a function name. Accept only our own function and no callbacks."""
+    try:
+        callbacks = (message._success_callback_name, message._failure_callback_name,
+                     message._stopped_callback_name)
+        return message.func_name == ALLOWED_FUNCTION and not any(callbacks)
+    except Exception:
+        return False
+
+
+class Worker(RqWorker):
+    def execute_job(self, job, queue):
+        if message_allowed(job):
+            return super().execute_job(job, queue)
+        log.event("queue_message_refused", logging.ERROR, message_id=job.id)
+        queue.connection.lrem(queue.intermediate_queue_key, 1, job.id)
+        self.handle_job_failure(job, queue, exc_string="This function is not allowed")
 
 
 def run_generation(job_id: str) -> str:
@@ -27,7 +47,8 @@ def run_generation(job_id: str) -> str:
     else:
         # Limitation: a crash between these two lines can cause one more provider call.
         # A real provider must get attempt["id"] as its idempotency key to prevent this.
-        provider_job_id = provider.submit(job["prompt"], attempt["attempt_no"])
+        provider_job_id = provider.submit(
+            job["prompt"], jobs.internal_prompt(job["template_id"]), attempt["attempt_no"])
         jobs.save_provider_job_id(attempt["id"], provider_job_id)
         log.event("job_started", provider_job_id=provider_job_id, **ids)
 
@@ -38,7 +59,10 @@ def run_generation(job_id: str) -> str:
         time.sleep(config.HEARTBEAT_SECONDS)
 
     if result.ok:
-        outcome = "succeeded" if jobs.succeed(job, attempt, result.url, result.cost_paise) else "lost"
+        # Save the file first, so a job is never "succeeded" without its video.
+        Path(config.VIDEO_DIR, f"{job['id']}.txt").write_text("SIMULATED VIDEO. This is not a real video file.\n")
+        url = f"/api/jobs/{job['id']}/video"
+        outcome = "succeeded" if jobs.succeed(job, attempt, url, result.cost_paise) else "lost"
     else:
         outcome = jobs.fail_attempt(job, attempt, result.error, result.retryable, result.cost_paise)
     level = logging.INFO if outcome == "succeeded" else logging.WARNING

@@ -10,7 +10,6 @@ x-app: &app
   tmpfs: [/tmp]
   cap_drop: [ALL]
   security_opt: ["no-new-privileges:true"]
-  networks: [backend]
 
 x-tool: &tool
   restart: unless-stopped
@@ -21,8 +20,6 @@ x-tool: &tool
 
 x-app-env: &app-env
   APP_VERSION: ${APP_VERSION:-dev}
-  # The application uses the limited role studio_app, not the database owner.
-  DATABASE_URL: postgresql://studio_app:${APP_DB_PASSWORD:?Run ./scripts/init-env.sh}@postgres:5432/studio
   REDIS_URL: redis://:${REDIS_PASSWORD:?Run ./scripts/init-env.sh}@redis:6379/0
   JOB_COST: ${JOB_COST:-1}
   MAX_ATTEMPTS: ${MAX_ATTEMPTS:-3}
@@ -32,6 +29,11 @@ x-app-env: &app-env
   SIM_MAX_SECONDS: ${SIM_MAX_SECONDS:-90}
   SIM_FAILURE_PERCENT: ${SIM_FAILURE_PERCENT:-0}
   SIM_TEST_PROMPTS: ${SIM_TEST_PROMPTS:-false}
+
+# The worker and the reconciler see all jobs, but not the users table.
+x-worker-env: &worker-env
+  <<: *app-env
+  WORKER_DATABASE_URL: postgresql://studio_worker:${WORKER_DB_PASSWORD:?Run ./scripts/init-env.sh}@postgres:5432/studio
 
 x-needs-data: &needs-data
   migrate: {condition: service_completed_successfully}
@@ -47,6 +49,7 @@ services:
     tmpfs: [/tmp]
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
+    environment: {EDGE_LIMITS: "${EDGE_LIMITS:-on}"}
     ports: ["127.0.0.1:${HTTP_PORT:-8080}:8080"]
     networks: [edge]
     depends_on:
@@ -57,11 +60,23 @@ services:
       timeout: 3s
       retries: 5
 
+  # Counts requests and blocks from the Nginx log. It shares the network of the proxy.
+  edge-metrics:
+    <<: *app
+    command: ["python", "-m", "studio.edge_metrics"]
+    network_mode: service:proxy
+
   api:
     <<: *app
     networks: [edge, backend]
+    volumes: ["videos:/videos:ro"]
     environment:
       <<: *app-env
+      # Row Level Security limits this login to the rows of the current user.
+      API_DATABASE_URL: postgresql://studio_api:${API_DB_PASSWORD:?Run ./scripts/init-env.sh}@postgres:5432/studio
+      TEMPLATES_PER_HOUR: ${TEMPLATES_PER_HOUR:-72}
+      SIGNUP_POW_BITS: ${SIGNUP_POW_BITS:-14}
+      LOGIN_FAILURES_MAX: ${LOGIN_FAILURES_MAX:-10}
       JWT_SECRET: ${JWT_SECRET:?Run ./scripts/init-env.sh}
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
       SIGNUP_CREDITS: ${SIGNUP_CREDITS:-10}
@@ -76,7 +91,9 @@ services:
   worker:
     <<: *app
     command: ["python", "-m", "studio.worker"]
-    environment: *app-env
+    networks: [backend]
+    volumes: ["videos:/videos"]
+    environment: *worker-env
     depends_on: *needs-data
     healthcheck:
       test: ["CMD", "python", "-m", "studio.health", "worker"]
@@ -88,7 +105,8 @@ services:
   reconciler:
     <<: *app
     command: ["python", "-m", "studio.reconciler"]
-    environment: *app-env
+    networks: [backend]
+    environment: *worker-env
     depends_on: *needs-data
     healthcheck:
       test: ["CMD", "python", "-m", "studio.health", "reconciler"]
@@ -122,7 +140,7 @@ services:
       - --web.external-url=http://localhost:9090
     # Prometheus has no login. Its port is open on this machine only.
     ports: ["127.0.0.1:9090:9090"]
-    networks: [backend, monitoring]
+    networks: [edge, backend, monitoring]
     volumes:
       - ./monitoring/prometheus:/etc/prometheus:ro
       - prometheus-data:/prometheus
@@ -172,10 +190,12 @@ services:
   migrate:
     <<: *app
     command: ["python", "-m", "studio.migrate"]
+    networks: [backend]
     restart: "no"
     environment:
       OWNER_DATABASE_URL: postgresql://studio_owner:${POSTGRES_PASSWORD:?Run ./scripts/init-env.sh}@postgres:5432/studio
-      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?Run ./scripts/init-env.sh}
+      API_DB_PASSWORD: ${API_DB_PASSWORD:?Run ./scripts/init-env.sh}
+      WORKER_DB_PASSWORD: ${WORKER_DB_PASSWORD:?Run ./scripts/init-env.sh}
     depends_on:
       postgres: {condition: service_healthy}
 
@@ -219,6 +239,7 @@ networks:
 volumes:
   postgres-data:
   redis-data:
+  videos:
   prometheus-data:
   alertmanager-data:
   grafana-data:

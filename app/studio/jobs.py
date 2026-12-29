@@ -7,7 +7,7 @@
 import uuid
 
 from . import config
-from .db import tx
+from .db import tx, user_tx
 
 
 class InsufficientCredits(Exception):
@@ -18,15 +18,20 @@ class IdempotencyConflict(Exception):
     pass
 
 
+class UnknownTemplate(Exception):
+    pass
+
+
 PUBLIC_COLUMNS = """
     id, prompt, status, cost, result_url, error, created_at, started_at, finished_at,
     (SELECT count(*) FROM generation_attempts a WHERE a.job_id = jobs.id) AS attempts
 """
 
 
-def create(user_id: str, prompt: str, idempotency_key: str, request_id: str) -> tuple[dict, bool]:
+def create(user_id: str, prompt: str, idempotency_key: str, request_id: str,
+           template_id: str | None = None) -> tuple[dict, bool]:
     """Reserve credits and create the job together. Returns (job, created)."""
-    with tx() as conn:
+    with user_tx(user_id) as conn:
         # This row lock makes requests from the same user wait for each other.
         account = conn.execute(
             "SELECT available FROM credit_accounts WHERE user_id = %s FOR UPDATE", (user_id,)
@@ -41,10 +46,13 @@ def create(user_id: str, prompt: str, idempotency_key: str, request_id: str) -> 
             return existing, False
         if account is None or account["available"] < config.JOB_COST:
             raise InsufficientCredits
+        if template_id and not conn.execute("SELECT id FROM templates WHERE id = %s",
+                                            (template_id,)).fetchone():
+            raise UnknownTemplate
         job = conn.execute(
-            f"""INSERT INTO jobs (user_id, prompt, cost, idempotency_key, request_id)
-                VALUES (%s, %s, %s, %s, %s) RETURNING {PUBLIC_COLUMNS}""",
-            (user_id, prompt, config.JOB_COST, idempotency_key, request_id),
+            f"""INSERT INTO jobs (user_id, prompt, cost, idempotency_key, request_id, template_id)
+                VALUES (%s, %s, %s, %s, %s, %s) RETURNING {PUBLIC_COLUMNS}""",
+            (user_id, prompt, config.JOB_COST, idempotency_key, request_id, template_id),
         ).fetchone()
         conn.execute(
             """UPDATE credit_accounts SET available = available - %(c)s, reserved = reserved + %(c)s
@@ -56,14 +64,15 @@ def create(user_id: str, prompt: str, idempotency_key: str, request_id: str) -> 
 
 
 def get_for_user(job_id: str, user_id: str) -> dict | None:
-    with tx() as conn:
+    # Two controls: this query checks the owner, and Row Level Security checks it again.
+    with user_tx(user_id) as conn:
         return conn.execute(
             f"SELECT {PUBLIC_COLUMNS} FROM jobs WHERE id = %s AND user_id = %s", (job_id, user_id)
         ).fetchone()
 
 
 def list_for_user(user_id: str, limit: int = 20) -> list[dict]:
-    with tx() as conn:
+    with user_tx(user_id) as conn:
         return conn.execute(
             f"SELECT {PUBLIC_COLUMNS} FROM jobs WHERE user_id = %s ORDER BY created_at DESC LIMIT %s",
             (user_id, limit),
@@ -77,9 +86,18 @@ def claim(job_id: str) -> dict | None:
             """UPDATE jobs SET status = 'running', lease_token = %s, heartbeat_at = now(),
                       started_at = coalesce(started_at, now())
                WHERE id = %s AND status = 'queued' AND next_run_at <= now()
-               RETURNING id, user_id, prompt, cost, request_id, lease_token, recoveries""",
+               RETURNING id, user_id, prompt, cost, request_id, lease_token, recoveries, template_id""",
             (uuid.uuid4(), job_id),
         ).fetchone()
+
+
+def internal_prompt(template_id: str | None) -> str:
+    """Only the worker login can read this column. Do not log it or send it to a user."""
+    if template_id is None:
+        return ""
+    with tx() as conn:
+        return conn.execute("SELECT internal_prompt FROM templates WHERE id = %s",
+                            (template_id,)).fetchone()["internal_prompt"]
 
 
 def heartbeat(job: dict) -> bool:

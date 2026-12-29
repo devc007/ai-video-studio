@@ -8,6 +8,13 @@ SIGNUPS = Counter("studio_signups", "New accounts")
 LOGINS = Counter("studio_logins", "Successful logins")
 GENERATE_REQUESTS = Counter("studio_generate_requests", "Generate Video requests from logged-in users")
 
+LOGIN_FAILURES = Counter("studio_login_failures", "Wrong email or password, or blocked account")
+ACCESS_DENIED = Counter("studio_access_denied", "Requests for something the user must not see", ["kind"])
+EXTRACTION_BLOCKED = Counter("studio_extraction_blocked", "Template reads above the limit of a user")
+ADMIN_REQUESTS = Counter("studio_admin_requests", "Successful admin requests")
+for _kind in ("job", "admin"):
+    ACCESS_DENIED.labels(_kind)
+
 
 def observe_request(method: str, route: str, status: int, seconds: float) -> None:
     HTTP_REQUESTS.labels(method, route, str(status)).inc()

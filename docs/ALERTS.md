@@ -88,3 +88,42 @@ Limitation: this alert needs enough users. The probe covers quiet hours.
 1. `docker compose ps postgres redis` and read the logs of the service.
 2. `docker compose up -d <service>`
 3. After a Redis failure, the reconciler adds the queued jobs again. No manual step is necessary.
+
+## AbnormalRequestVolume
+
+**Warning, security.** The edge rejected more than 100 requests in 2 minutes.
+
+1. Find the address: `docker compose logs --no-log-prefix proxy | grep '"status":429' | jq -r .client_ip | sort | uniq -c | sort -rn | head`
+2. One address: block it at the edge (Cloudflare, or a `deny` line in `proxy/nginx.conf`).
+3. Many addresses: a new feature can cause too many requests, or it is a distributed attack. Compare with the last deployment.
+
+## RepeatedAccessDenied
+
+**Critical, security.** Someone asks for jobs of other users, or for admin functions. The requests failed.
+
+1. Find the user: `docker compose logs --no-log-prefix api | grep access_denied | jq -r '[.user_id, .kind] | @tsv' | sort | uniq -c | sort -rn | head`
+2. Save these log lines before you change anything.
+3. Cancel all sessions of the user: `UPDATE users SET token_version = token_version + 1 WHERE id = '<user_id>';`
+4. Confirm that no request of this user for a foreign job has status 200.
+
+## PasswordGuessing
+
+**Warning, security.** Ten or more failed logins in 5 minutes. After 10 failures, an account is blocked for 15 minutes.
+
+1. Find the address: `docker compose logs --no-log-prefix proxy | grep '/api/login' | grep -E '"status":(401|429)' | jq -r .client_ip | sort | uniq -c | sort -rn | head`
+2. Block the address at the edge. Tell the owner of the account if a login was successful after the failures.
+
+## BulkExtraction
+
+**Warning, security.** One user tried to read more than 72 templates in an hour, or a client opened the trap address.
+
+1. Quota: `docker compose logs --no-log-prefix api | grep extraction_blocked`
+2. Trap: `docker compose logs --no-log-prefix proxy | grep honeypot`
+3. Look for other accounts from the same address. Block the accounts if the pattern is clear.
+
+## AdminActivity
+
+**Information, security.** Someone used an admin function.
+
+1. Read the record: `SELECT a.created_at, u.email, a.action FROM audit_log a JOIN users u ON u.id = a.actor_id ORDER BY a.id DESC LIMIT 10;`
+2. Ask that admin if the use was planned. If not, cancel the session and change the password.

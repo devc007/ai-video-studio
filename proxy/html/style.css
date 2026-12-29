@@ -12,6 +12,10 @@ button:disabled { opacity: .5; }
 .between { justify-content: space-between; }
 .credits { display: flex; gap: 2rem; margin: 1.5rem 0; }
 .credits strong { font-size: 1.8rem; display: block; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: .5rem; margin: 1rem 0; }
+.cards button { background: transparent; color: inherit; text-align: left; }
+.cards button[aria-pressed=true] { outline: 2px solid var(--main); }
+.cards small { display: block; opacity: .7; }
 table { width: 100%; border-collapse: collapse; }
 th, td { text-align: left; padding: .5rem; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
 .succeeded { color: #15803d; } .failed { color: #dc2626; } .running { color: #b45309; }

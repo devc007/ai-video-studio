@@ -5,29 +5,25 @@ It takes the API address from the frontend file. Thus it finds a frontend that c
 the wrong address, which is the cause of the fictional incident in the assignment.
 """
 import argparse
-import http.cookiejar
 import json
 import re
-import secrets
 import sys
 import time
 import urllib.error
 import urllib.request
+
+from studio_client import Client
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--url", default="http://127.0.0.1:8080")
 parser.add_argument("--version", help="version that must be active")
 parser.add_argument("--full", action="store_true", help="wait until the video job is complete")
 args = parser.parse_args()
-browser = urllib.request.build_opener(
-    urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
 
 
-def request(path, body=None, headers=None):
-    data = None if body is None else json.dumps(body).encode()
-    req = urllib.request.Request(args.url + path, data=data,
-                                 headers={"Content-Type": "application/json", **(headers or {})})
-    with browser.open(req, timeout=10) as response:
+def request(path):
+    with urllib.request.urlopen(urllib.request.Request(
+            args.url + path, headers={"User-Agent": "studio-smoke-test"}), timeout=10) as response:
         return response.read().decode()
 
 
@@ -60,16 +56,14 @@ match = re.search(r'const API = "([^"]*)"', str(script))
 api = match.group(1) if match else None
 check("Frontend uses a relative API address", bool(api) and api.startswith("/"), api)
 
-email = f"smoke-{int(time.time())}-{secrets.token_hex(3)}@example.test"
-request(f"{api}/signup", {"email": email, "password": secrets.token_hex(16)})
+user = Client(args.url, api, "studio-smoke-test").signup("smoke")
 check("Sign-up works", True)
-job = json.loads(request(f"{api}/generate", {"prompt": "smoke test, fictional product"},
-                         {"Idempotency-Key": secrets.token_hex(16)}))
+_, job = user.generate("smoke test, fictional product")
 check("Generate Video returns a job ID", bool(job.get("job_id")), job.get("job_id"))
 
 
 def read_job():
-    return json.loads(request(f"{api}/jobs/{job['job_id']}"))
+    return user.call(f"/jobs/{job['job_id']}")[1]
 
 
 wanted = ("succeeded",) if args.full else ("running", "succeeded")
@@ -81,5 +75,5 @@ if status == "queued" and not args.full:
 else:
     check("The worker processes the job", status in wanted, status)
 if args.full:
-    me = json.loads(request(f"{api}/me"))
+    me = user.call("/me")[1]
     check("One credit was charged", me["reserved"] == 0, me)

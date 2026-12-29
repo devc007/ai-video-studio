@@ -8,8 +8,12 @@ services:
     environment:
       # These values protect nothing. The database exists only during the test.
       OWNER_DATABASE_URL: postgresql://studio_owner:test-only@postgres:5432/studio
-      DATABASE_URL: postgresql://studio_app:test-only@postgres:5432/studio
-      APP_DB_PASSWORD: test-only
+      API_DATABASE_URL: postgresql://studio_api:test-only@postgres:5432/studio
+      WORKER_DATABASE_URL: postgresql://studio_worker:test-only@postgres:5432/studio
+      API_DB_PASSWORD: test-only
+      WORKER_DB_PASSWORD: test-only
+      SIGNUP_POW_BITS: "4"
+      VIDEO_DIR: /tmp
       REDIS_URL: redis://redis:6379/0
       JWT_SECRET: test-only-test-only-test-only-test-only
       SIGNUP_CREDITS: "3"

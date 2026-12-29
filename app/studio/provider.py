@@ -18,11 +18,11 @@ class Result:
     ok: bool = False
     retryable: bool = False
     error: str | None = None
-    url: str | None = None
     cost_paise: int = 0
 
 
-def submit(prompt: str, attempt_no: int) -> str:
+def submit(prompt: str, internal_prompt: str, attempt_no: int) -> str:
+    # A real provider gets internal_prompt + prompt. The simulation uses only the test words.
     outcome = "ok"
     if random.randrange(100) < config.SIM_FAILURE_PERCENT:
         outcome = "retry"
@@ -38,12 +38,11 @@ def submit(prompt: str, attempt_no: int) -> str:
 
 
 def poll(provider_job_id: str) -> Result:
-    _, started, duration, outcome, suffix = provider_job_id.split("_")
+    _, started, duration, outcome, _ = provider_job_id.split("_")
     if time.time() < int(started) + int(duration):
         return Result(done=False)
     if outcome == "ok":
-        return Result(done=True, ok=True, cost_paise=config.SIM_COST_PAISE,
-                      url=f"simulated://videos/{suffix}.mp4")
+        return Result(done=True, ok=True, cost_paise=config.SIM_COST_PAISE)
     if outcome == "reject":
         return Result(done=True, error="The provider rejected the prompt")
     return Result(done=True, retryable=True, error="Temporary provider error")

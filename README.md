@@ -4,7 +4,7 @@ A small, fictional AI application for the EDXSO DevSecOps assignment. A user pay
 
 > All users, prices, and products here are fictional.
 
-**Status:** Tasks 1 to 3 (job queue, credits, infrastructure, deployment, monitoring). Row Level Security, rate limits, and CI/CD scans are not in this version. Do not put it on the internet.
+**Status:** Tasks 1, 2, 3, and 6 (job queue, credits, infrastructure, deployment, monitoring, security). The load test, CI/CD scans, and postmortem are not in this version. Do not put it on the internet.
 
 ## Start
 
@@ -52,11 +52,15 @@ Postgres is the source of truth. Redis only tells a worker which job to examine.
 
 | Request | Result |
 |---|---|
+| `GET /api/challenge` | Bot check task for a sign-up |
 | `POST /api/signup`, `/api/login`, `/api/logout` | Starts or stops a session (HttpOnly cookie) |
 | `GET /api/me` | Email, available credits, reserved credits |
 | `POST /api/generate` | Returns `202` and a job ID. Needs an `Idempotency-Key` header |
 | `GET /api/jobs/{id}` | Job status. Another user's job gives `404` |
+| `GET /api/jobs/{id}/video` | The simulated video, for the owner only |
 | `GET /api/jobs` | The 20 newest jobs of the user |
+| `GET /api/templates?page=1` | Template gallery, with a quota for each user |
+| `GET /api/admin/overview` | Numbers for the admin role. Each use is recorded |
 | `GET /api/healthz`, `/api/readyz` | Process health, database health |
 
 ## Credit rules
@@ -104,6 +108,21 @@ User credits and provider cost are different. The `generation_attempts` table re
 - Rollback does not change the database. Each migration must therefore work with the previous version of the code. Add new columns first, and remove old columns in a later release.
 - A deployment stops running workers. The reconciler continues their jobs on the new worker.
 
+## Security
+
+- [docs/SECURITY.md](docs/SECURITY.md): trust boundaries, attack surface, database permissions, edge controls, and the answer to the question on page 5
+- [docs/FINDINGS.md](docs/FINDINGS.md): 18 findings with severity, evidence, fix, owner, and retest result
+
+| | Before (`v5`) | After (`v7`) |
+|---|---|---|
+| Security test | 6 pass, 13 fail | 22 pass, 0 fail |
+| Critical and high findings | 7 | 1 (open: automatic sign-ups need email confirmation) |
+
+```bash
+python3 scripts/security_test.py    # 22 checks
+python3 scripts/scrape_test.py      # copies our own demo content, controls off and on
+```
+
 ## Monitoring
 
 | Tool | Address | Login |
@@ -114,7 +133,7 @@ User credits and provider cost are different. The `generation_attempts` table re
 
 The dashboard shows request rate, error rate, response time, queue length, finished and failed jobs, live workers, credit mismatches, and provider cost.
 
-There are 10 alerts. Each one has steps in [docs/ALERTS.md](docs/ALERTS.md). Two of them find the fictional incident in different ways:
+There are 15 alerts, and 5 of them are for security. Each one has steps in [docs/ALERTS.md](docs/ALERTS.md). Two of them find the fictional incident in different ways:
 
 | Alert | Method | Measured time |
 |---|---|---|
@@ -136,7 +155,8 @@ python3 scripts/trace.py <job ID or request ID>
 | Variable | Purpose |
 |---|---|
 | `POSTGRES_PASSWORD` | Secret. Database owner, used only by migrations |
-| `APP_DB_PASSWORD` | Secret. Limited database role for the application |
+| `API_DB_PASSWORD` | Secret. Database login of the API, limited to the rows of the current user |
+| `WORKER_DB_PASSWORD` | Secret. Database login of the worker and reconciler |
 | `REDIS_PASSWORD` | Secret. Queue |
 | `JWT_SECRET` | Secret. Signs the user sessions |
 | `GRAFANA_PASSWORD` | Secret. Grafana `admin` user. Used only when Grafana starts for the first time |
@@ -146,6 +166,7 @@ python3 scripts/trace.py <job ID or request ID>
 | `COOKIE_SECURE` | Set to `true` with HTTPS |
 | `SIGNUP_CREDITS`, `JOB_COST` | Credits for a new account, price of a job |
 | `MAX_ATTEMPTS`, `MAX_RECOVERIES`, `STALE_SECONDS` | Retry and recovery limits |
+| `EDGE_LIMITS`, `TEMPLATES_PER_HOUR`, `SIGNUP_POW_BITS`, `LOGIN_FAILURES_MAX` | Abuse controls |
 | `SIM_MIN_SECONDS`, `SIM_MAX_SECONDS`, `SIM_FAILURE_PERCENT` | Simulated provider |
 | `SIM_TEST_PROMPTS` | Lets a prompt with `[fail]`, `[flaky]`, or `[invalid]` simulate an error |
 
@@ -164,9 +185,14 @@ Measured on 29 December 2026 on one Ubuntu 24.04 laptop (12 CPU threads, 14 GB m
 
 | File | Shows |
 |---|---|
-| [task1-automatic-tests.txt](evidence/task1-automatic-tests.txt) | 27 tests: credits, retries, crash recovery, access, monitoring |
+| [task1-automatic-tests.txt](evidence/task1-automatic-tests.txt) | 44 tests: credits, retries, crash recovery, access, monitoring, security |
 | [task1-live-verification.txt](evidence/task1-live-verification.txt) | All workers killed during real jobs, then recovery, credits, and a log trace. Repeat it with `python3 scripts/verify_live.py` |
 | [task2-deploy-rollback.txt](evidence/task2-deploy-rollback.txt) | Good deployment, a planned bad frontend that the smoke test stops, and a manual rollback |
+| [task6-security-before.txt](evidence/task6-security-before.txt), [after](evidence/task6-security-after.txt) | The same 22 security checks before and after the fixes |
+| [task6-scraping.txt](evidence/task6-scraping.txt) | Controlled scraping test |
+| [task6-risk-assessment.png](evidence/task6-risk-assessment.png) | Visual risk assessment |
+| [task6-security-alerts.txt](evidence/task6-security-alerts.txt) | The five security alerts in planned tests |
+| [task6-two-step-release.txt](evidence/task6-two-step-release.txt) | Database permission change in two steps, with a rollback check |
 | [task3-dashboard-alert-firing.png](evidence/task3-dashboard-alert-firing.png) | Live dashboard during the repeated incident |
 | [task3-alertmanager.png](evidence/task3-alertmanager.png) | The same alert in Alertmanager |
 | [task3-incident-detection.txt](evidence/task3-incident-detection.txt) | Measured detection times. `QueueWaitTooLong` is there because of an earlier planned worker stop |
@@ -186,5 +212,4 @@ Measured on 29 December 2026 on one Ubuntu 24.04 laptop (12 CPU threads, 14 GB m
 - One worker processes one job at a time. Use `docker compose up -d --scale worker=3` for more.
 - A crash in the short time between the provider call and the save of its ID can cause one more paid call. A real provider must receive the attempt ID as its idempotency key.
 - There is no HTTPS on the local setup. Email addresses are not verified.
-- A session stays valid until it expires (8 hours), even after a logout, if someone copied the cookie.
 - Secrets are environment variables in `.env`. A production system must use a secrets manager.

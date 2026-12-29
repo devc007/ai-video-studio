@@ -37,6 +37,12 @@ SIM_FAILURE_PERCENT = integer("SIM_FAILURE_PERCENT", 0)
 SIM_COST_PAISE = integer("SIM_COST_PAISE", 4000)
 SIM_TEST_PROMPTS = os.environ.get("SIM_TEST_PROMPTS", "false").lower() == "true"
 
+# Abuse controls
+SIGNUP_POW_BITS = integer("SIGNUP_POW_BITS", 14)       # 14 bits = about 16 000 hashes for one sign-up
+LOGIN_FAILURES_MAX = integer("LOGIN_FAILURES_MAX", 10) # for one account in 15 minutes
+TEMPLATES_PER_HOUR = integer("TEMPLATES_PER_HOUR", 72) # for one user, 0 = no limit
+
+VIDEO_DIR = os.environ.get("VIDEO_DIR") or "/videos"
 DB_POOL_MAX = integer("DB_POOL_MAX", 5)
 COOKIE_SECURE = os.environ.get("COOKIE_SECURE", "false").lower() == "true"
 SESSION_HOURS = integer("SESSION_HOURS", 8)

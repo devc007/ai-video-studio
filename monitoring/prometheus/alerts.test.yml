@@ -62,3 +62,18 @@ tests:
             exp_annotations:
               summary: 100% of video jobs failed in the last 10 minutes
               runbook: docs/ALERTS.md#videojobsfailing
+
+  - name: Job ID guessing fires, and one wrong link does not
+    interval: 10s
+    input_series:
+      - {series: 'studio_access_denied_total{kind="job"}', values: '0x5 1x60 1+1x20'}
+      - {series: 'studio_access_denied_total{kind="admin"}', values: '0x90'}
+    alert_rule_test:
+      - {eval_time: 9m, alertname: RepeatedAccessDenied, exp_alerts: []}
+      - eval_time: 14m
+        alertname: RepeatedAccessDenied
+        exp_alerts:
+          - exp_labels: {severity: critical, team: security}
+            exp_annotations:
+              summary: 18 requests for jobs or admin functions of other users in 5 minutes
+              runbook: docs/ALERTS.md#repeatedaccessdenied
