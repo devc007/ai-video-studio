@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI Video Studio (fictional demo)</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<main>
+  <header>
+    <h1>AI Video Studio</h1>
+    <p class="note">Fictional demo. Videos are simulated. Use only test data.</p>
+  </header>
+
+  <section id="auth" hidden>
+    <form id="auth-form">
+      <label>Email <input id="email" type="email" autocomplete="username" placeholder="asha@example.test" required></label>
+      <label>Password <input id="password" type="password" autocomplete="current-password" minlength="10" required></label>
+      <div class="row">
+        <button type="submit" value="login">Log in</button>
+        <button type="submit" value="signup" class="second">Create account</button>
+      </div>
+    </form>
+  </section>
+
+  <section id="studio" hidden>
+    <div class="row between">
+      <span id="who"></span>
+      <button id="logout" class="second">Log out</button>
+    </div>
+    <div class="credits">
+      <div><strong id="available">0</strong> available credits</div>
+      <div><strong id="reserved">0</strong> reserved credits</div>
+    </div>
+    <form id="generate-form">
+      <label>Product description
+        <textarea id="prompt" rows="3" minlength="3" maxlength="500" required></textarea>
+      </label>
+      <button type="submit">Generate Video (1 credit)</button>
+    </form>
+    <h2>Your jobs</h2>
+    <table>
+      <thead><tr><th>Job</th><th>Description</th><th>Status</th><th>Attempts</th></tr></thead>
+      <tbody id="jobs"></tbody>
+    </table>
+  </section>
+
+  <p id="message" role="status"></p>
+</main>
+<script src="/app.js"></script>
+</body>
+</html>

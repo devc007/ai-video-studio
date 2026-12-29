@@ -1,0 +1,144 @@
+# AI Video Studio
+
+A small, fictional AI application for the EDXSO DevSecOps assignment. A user pays credits to generate a video. The video provider is simulated: a job waits 30–90 seconds and makes no real video.
+
+> All users, prices, and products here are fictional.
+
+**Status:** Tasks 1 and 2 (job queue, credits, infrastructure, deployment). Monitoring, Row Level Security, rate limits, and CI/CD scans are not in this version. Do not put it on the internet.
+
+## Start
+
+You need Linux, Docker with Compose, Python 3, and OpenSSL.
+
+```bash
+./scripts/init-env.sh           # makes .env with random secrets
+docker compose up -d --build    # starts everything
+```
+
+Open <http://localhost:8080> and create an account with a test email, such as `asha@example.test`. A new account gets 10 credits.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  user([Browser]) -->|":8080"| proxy
+  subgraph edge[Edge network]
+    proxy[Nginx proxy<br/>frontend]
+  end
+  proxy -->|/api| api
+  subgraph backend[Internal network, no route from outside]
+    api[API<br/>FastAPI] --> pg[(Postgres<br/>jobs, credits)]
+    api --> redis[(Redis<br/>queue)]
+    redis --> worker[Worker<br/>RQ]
+    worker --> pg
+    rec[Reconciler] --> pg
+    rec --> redis
+  end
+```
+
+The API is on both networks. Only the proxy publishes a port, and only on `127.0.0.1`.
+
+Postgres is the source of truth. Redis only tells a worker which job to examine. If Redis loses a message, the job is still in Postgres and the reconciler adds it to the queue again.
+
+## API
+
+| Request | Result |
+|---|---|
+| `POST /api/signup`, `/api/login`, `/api/logout` | Starts or stops a session (HttpOnly cookie) |
+| `GET /api/me` | Email, available credits, reserved credits |
+| `POST /api/generate` | Returns `202` and a job ID. Needs an `Idempotency-Key` header |
+| `GET /api/jobs/{id}` | Job status. Another user's job gives `404` |
+| `GET /api/jobs` | The 20 newest jobs of the user |
+| `GET /api/healthz`, `/api/readyz` | Process health, database health |
+
+## Credit rules
+
+| Event | Available | Reserved | Ledger entry |
+|---|---|---|---|
+| Job created | −1 | +1 | `reserve` |
+| Job succeeded | – | −1 | `charge` |
+| Job failed | +1 | −1 | `release` |
+| Retry or crash recovery | – | – | none |
+
+- The job, the reservation, and the ledger entry are in one database transaction.
+- The same `Idempotency-Key` always returns the same job. A double click cannot pay twice.
+- A unique database index permits one `charge` **or** one `release` for each job. This stops a double charge even if the code has a bug.
+- The balance has a `CHECK (available >= 0)` rule.
+
+### Failed and abandoned jobs
+
+| Problem | What happens |
+|---|---|
+| Temporary provider error | Maximum 3 attempts, with a delay of 10 and then 20 seconds |
+| Permanent error, such as a rejected prompt | The job fails immediately, and the credit is released |
+| Worker crash | No heartbeat for 30 seconds. The reconciler gives the job back to the queue |
+| Job that crashes the worker again and again | After 3 recoveries the job fails, and the credit is released |
+| Redis is down or loses data | The reconciler adds the queued jobs again |
+| An old worker returns after a pause | Its lease token is not valid, so it cannot change the job |
+
+The reconciler runs every 10 seconds. It also compares each balance with the ledger and logs `credit_mismatch` if they do not agree.
+
+### Company cost
+
+User credits and provider cost are different. The `generation_attempts` table records each provider call and its simulated cost. After a crash, the worker continues with the saved provider job ID. It does not buy the same video again.
+
+## Deploy and roll back
+
+```bash
+./scripts/deploy.sh             # build, start, smoke test
+./scripts/rollback.sh           # return to the previous version
+./scripts/rollback.sh <version> # return to a specific version
+```
+
+- Each build has its own image tag. The frontend and the API always have the same version.
+- The smoke test takes the API address from the live frontend file, creates an account, and creates a real job. This finds a frontend that calls `http://localhost:8000/api`.
+- If the smoke test fails, `deploy.sh` restores the old version automatically.
+- Rollback does not change the database. Each migration must therefore work with the previous version of the code. Add new columns first, and remove old columns in a later release.
+- A deployment stops running workers. The reconciler continues their jobs on the new worker.
+
+## Configuration
+
+`scripts/init-env.sh` makes `.env` from [.env.example](.env.example). Git ignores `.env`.
+
+| Variable | Purpose |
+|---|---|
+| `POSTGRES_PASSWORD` | Secret. Database owner, used only by migrations |
+| `APP_DB_PASSWORD` | Secret. Limited database role for the application |
+| `REDIS_PASSWORD` | Secret. Queue |
+| `JWT_SECRET` | Secret. Signs the user sessions |
+| `APP_VERSION` | Active image tag. The scripts change it |
+| `HTTP_PORT` | Local port, default 8080 |
+| `COOKIE_SECURE` | Set to `true` with HTTPS |
+| `SIGNUP_CREDITS`, `JOB_COST` | Credits for a new account, price of a job |
+| `MAX_ATTEMPTS`, `MAX_RECOVERIES`, `STALE_SECONDS` | Retry and recovery limits |
+| `SIM_MIN_SECONDS`, `SIM_MAX_SECONDS`, `SIM_FAILURE_PERCENT` | Simulated provider |
+| `SIM_TEST_PROMPTS` | Lets a prompt with `[fail]`, `[flaky]`, or `[invalid]` simulate an error |
+
+## Tests
+
+```bash
+./scripts/test.sh                       # automatic tests, separate temporary database
+python3 scripts/smoke_test.py --full    # live test, waits for one complete job
+```
+
+## Evidence
+
+Measured on 29 December 2026 on one Ubuntu 24.04 laptop (12 CPU threads, 14 GB memory).
+
+| File | Shows |
+|---|---|
+| [task1-automatic-tests.txt](evidence/task1-automatic-tests.txt) | 23 tests: credits, retries, crash recovery, access |
+| [task1-live-verification.txt](evidence/task1-live-verification.txt) | All workers killed during real jobs, then recovery, credits, and a log trace. Repeat it with `python3 scripts/verify_live.py` |
+| [task2-deploy-rollback.txt](evidence/task2-deploy-rollback.txt) | Good deployment, a planned bad frontend that the smoke test stops, and a manual rollback |
+| [task1-web-page.png](evidence/task1-web-page.png) | The web page |
+
+## Known limitations
+
+- The smoke test runs after the new version is live. In the evidence, users could get the bad frontend for less than one minute. A test before the switch (blue-green deployment) would prevent this.
+
+- Everything runs on one machine. There is no high availability and no database backup.
+- One worker processes one job at a time. Use `docker compose up -d --scale worker=3` for more.
+- A crash in the short time between the provider call and the save of its ID can cause one more paid call. A real provider must receive the attempt ID as its idempotency key.
+- There is no HTTPS on the local setup. Email addresses are not verified.
+- A session stays valid until it expires (8 hours), even after a logout, if someone copied the cookie.
+- Secrets are environment variables in `.env`. A production system must use a secrets manager.

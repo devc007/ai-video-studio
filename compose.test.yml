@@ -1,0 +1,41 @@
+# Isolated test stack with its own temporary database. Run: ./scripts/test.sh
+name: ai-video-studio-test
+
+services:
+  tests:
+    build: {context: ./app, target: test}
+    command: ["sh", "-c", "python -m studio.migrate && python -m pytest -v -p no:cacheprovider tests"]
+    environment:
+      # These values protect nothing. The database exists only during the test.
+      OWNER_DATABASE_URL: postgresql://studio_owner:test-only@postgres:5432/studio
+      DATABASE_URL: postgresql://studio_app:test-only@postgres:5432/studio
+      APP_DB_PASSWORD: test-only
+      REDIS_URL: redis://redis:6379/0
+      JWT_SECRET: test-only-test-only-test-only-test-only
+      SIGNUP_CREDITS: "3"
+      SIM_MIN_SECONDS: "0"
+      SIM_MAX_SECONDS: "0"
+      SIM_TEST_PROMPTS: "true"
+      RETRY_DELAY_SECONDS: "0"
+      ENQUEUE_GRACE_SECONDS: "0"
+      HEARTBEAT_SECONDS: "0"
+      DB_POOL_MAX: "20"
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis: {condition: service_healthy}
+
+  postgres:
+    image: postgres:17-alpine
+    environment: {POSTGRES_USER: studio_owner, POSTGRES_PASSWORD: test-only, POSTGRES_DB: studio}
+    tmpfs: [/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "studio_owner", "-d", "studio"]
+      interval: 2s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      retries: 20

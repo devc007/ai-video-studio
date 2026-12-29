@@ -1,0 +1,53 @@
+### 1. Deploy a good version
+[16:06:46] Build v1
+[16:06:47] Start v1 (old version: none)
+  PASS  API is available with the correct version: {'status': 'ok', 'version': 'v1'}
+  PASS  Frontend uses a relative API address: /api
+  PASS  Sign-up works
+  PASS  Generate Video returns a job ID: db54f2a2-6045-4add-b183-1404bd21dc7e
+  PASS  The worker processes the job: running
+  PASS  All 6 services are healthy
+[16:07:19] DEPLOYED v1
+exit code: 0
+
+### 2. Deploy the fictional incident: the frontend calls http://localhost:8000/api
+[16:07:19] Build v2-bad-frontend
+[16:07:19] Start v2-bad-frontend (old version: v1)
+  PASS  API is available with the correct version: {'status': 'ok', 'version': 'v2-bad-frontend'}
+  FAIL  Frontend uses a relative API address: http://localhost:8000/api
+[16:07:39] SMOKE TEST FAILED for v2-bad-frontend
+[16:07:39] Restore v1
+  PASS  API is available with the correct version: {'status': 'ok', 'version': 'v1'}
+  PASS  Frontend uses a relative API address: /api
+  PASS  Sign-up works
+  PASS  Generate Video returns a job ID: 379b8a2d-607f-44a1-82fa-d9fd3e598685
+  PASS  The worker processes the job: running
+  PASS  All 6 services are healthy
+[16:08:10] RESTORED v1
+exit code: 1
+live version after the failure: {"status":"ok","version":"v1"}
+
+### 3. Deploy the next good version
+[16:08:10] Build v3
+[16:08:11] Start v3 (old version: v1)
+  PASS  API is available with the correct version: {'status': 'ok', 'version': 'v3'}
+  PASS  Frontend uses a relative API address: /api
+  PASS  Sign-up works
+  PASS  Generate Video returns a job ID: 6dddd682-664f-4068-a862-59cb7df9b619
+  PASS  The worker processes the job: running
+  PASS  All 6 services are healthy
+[16:08:42] DEPLOYED v3
+exit code: 0
+
+### 4. Manual rollback
+[16:08:43] Roll back: v3 -> v1
+  PASS  API is available with the correct version: {'status': 'ok', 'version': 'v1'}
+  PASS  Frontend uses a relative API address: /api
+  PASS  Sign-up works
+  PASS  Generate Video returns a job ID: 4994eb28-4102-4858-b585-7fd9a3ccfe27
+  PASS  The worker processes the job: running
+  PASS  All 6 services are healthy
+[16:09:28] ROLLED BACK to v1
+exit code: 0
+live version: {"status":"ok","version":"v1"}
+DONE

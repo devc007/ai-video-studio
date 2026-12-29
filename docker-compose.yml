@@ -1,0 +1,142 @@
+name: ai-video-studio
+
+x-app: &app
+  image: ai-video-studio-app:${APP_VERSION:-dev}
+  build:
+    context: ./app
+    target: runtime
+  restart: unless-stopped
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  networks: [backend]
+
+x-app-env: &app-env
+  APP_VERSION: ${APP_VERSION:-dev}
+  # The application uses the limited role studio_app, not the database owner.
+  DATABASE_URL: postgresql://studio_app:${APP_DB_PASSWORD:?Run ./scripts/init-env.sh}@postgres:5432/studio
+  REDIS_URL: redis://:${REDIS_PASSWORD:?Run ./scripts/init-env.sh}@redis:6379/0
+  JOB_COST: ${JOB_COST:-1}
+  MAX_ATTEMPTS: ${MAX_ATTEMPTS:-3}
+  MAX_RECOVERIES: ${MAX_RECOVERIES:-3}
+  STALE_SECONDS: ${STALE_SECONDS:-30}
+  SIM_MIN_SECONDS: ${SIM_MIN_SECONDS:-30}
+  SIM_MAX_SECONDS: ${SIM_MAX_SECONDS:-90}
+  SIM_FAILURE_PERCENT: ${SIM_FAILURE_PERCENT:-0}
+  SIM_TEST_PROMPTS: ${SIM_TEST_PROMPTS:-false}
+
+x-needs-data: &needs-data
+  migrate: {condition: service_completed_successfully}
+  redis: {condition: service_healthy}
+
+services:
+  # The only service with a public port
+  proxy:
+    image: ai-video-studio-proxy:${APP_VERSION:-dev}
+    build: ./proxy
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    ports: ["127.0.0.1:${HTTP_PORT:-8080}:8080"]
+    networks: [edge]
+    depends_on:
+      api: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  api:
+    <<: *app
+    networks: [edge, backend]
+    environment:
+      <<: *app-env
+      JWT_SECRET: ${JWT_SECRET:?Run ./scripts/init-env.sh}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      SIGNUP_CREDITS: ${SIGNUP_CREDITS:-10}
+    depends_on: *needs-data
+    healthcheck:
+      test: ["CMD", "python", "-m", "studio.health", "api"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+  worker:
+    <<: *app
+    command: ["python", "-m", "studio.worker"]
+    environment: *app-env
+    depends_on: *needs-data
+    healthcheck:
+      test: ["CMD", "python", "-m", "studio.health", "worker"]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 15s
+
+  reconciler:
+    <<: *app
+    command: ["python", "-m", "studio.reconciler"]
+    environment: *app-env
+    depends_on: *needs-data
+    healthcheck:
+      test: ["CMD", "python", "-m", "studio.health", "reconciler"]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 15s
+
+  # Runs once, applies new database changes, and stops
+  migrate:
+    <<: *app
+    command: ["python", "-m", "studio.migrate"]
+    restart: "no"
+    environment:
+      OWNER_DATABASE_URL: postgresql://studio_owner:${POSTGRES_PASSWORD:?Run ./scripts/init-env.sh}@postgres:5432/studio
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?Run ./scripts/init-env.sh}
+    depends_on:
+      postgres: {condition: service_healthy}
+
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: studio_owner
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run ./scripts/init-env.sh}
+      POSTGRES_DB: studio
+    volumes: ["postgres-data:/var/lib/postgresql/data"]
+    networks: [backend]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "studio_owner", "-d", "studio"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Run ./scripts/init-env.sh}
+    # appendonly keeps the queue after a restart
+    command: ["sh", "-c", "exec redis-server --appendonly yes --requirepass \"$$REDIS_PASSWORD\""]
+    volumes: ["redis-data:/data"]
+    networks: [backend]
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$REDIS_PASSWORD\" redis-cli ping | grep -q PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+networks:
+  edge:
+  # internal: containers here have no route to the internet or to the host ports
+  backend:
+    internal: true
+
+volumes:
+  postgres-data:
+  redis-data:

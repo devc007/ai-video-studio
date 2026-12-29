@@ -1,0 +1,17 @@
+:root { color-scheme: light dark; --line: #8886; --main: #0f766e; }
+body { font: 16px/1.5 system-ui, sans-serif; margin: 0; padding: 2rem 1rem; }
+main { max-width: 760px; margin: auto; }
+.note { opacity: .7; }
+form { display: grid; gap: 1rem; margin: 1.5rem 0; }
+label { display: grid; gap: .3rem; }
+input, textarea, button { font: inherit; padding: .6rem; border: 1px solid var(--line); border-radius: 6px; }
+button { background: var(--main); color: #fff; cursor: pointer; }
+button.second { background: transparent; color: inherit; }
+button:disabled { opacity: .5; }
+.row { display: flex; gap: .75rem; align-items: center; }
+.between { justify-content: space-between; }
+.credits { display: flex; gap: 2rem; margin: 1.5rem 0; }
+.credits strong { font-size: 1.8rem; display: block; }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: .5rem; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.succeeded { color: #15803d; } .failed { color: #dc2626; } .running { color: #b45309; }
