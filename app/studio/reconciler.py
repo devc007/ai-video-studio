@@ -3,9 +3,12 @@ import logging
 import time
 from pathlib import Path
 
-from . import config, jobs, log, queueing
+from prometheus_client import Gauge
+
+from . import config, jobs, log, metrics, queueing
 
 ALIVE_FILE = Path("/tmp/alive")
+CREDIT_MISMATCHES = Gauge("studio_credit_mismatches", "Accounts that do not agree with the ledger")
 
 
 def run_once() -> dict:
@@ -29,12 +32,14 @@ def run_once() -> dict:
     mismatches = jobs.credit_mismatches()
     for row in mismatches:
         log.event("credit_mismatch", logging.ERROR, **row)
+    CREDIT_MISMATCHES.set(len(mismatches))
     return {"failed": len(failed), "recovered": len(recovered),
             "enqueued": len(enqueued), "mismatches": len(mismatches)}
 
 
 def main() -> None:
     log.setup("reconciler")
+    metrics.serve(collect_jobs=True)
     log.event("reconciler_started", version=config.APP_VERSION)
     while True:
         try:

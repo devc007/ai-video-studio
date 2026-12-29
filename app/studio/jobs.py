@@ -219,6 +219,26 @@ def credit_mismatches() -> list[dict]:
         ).fetchall()
 
 
+def metrics() -> dict:
+    """Numbers for Prometheus."""
+    with tx() as conn:
+        by_status = conn.execute("SELECT status, count(*) AS n FROM jobs GROUP BY status").fetchall()
+        totals = conn.execute(
+            """SELECT coalesce(sum(recoveries), 0) AS recoveries,
+                      coalesce(extract(epoch FROM max(now() - next_run_at)
+                               FILTER (WHERE status = 'queued' AND next_run_at <= now())), 0) AS oldest_wait
+               FROM jobs"""
+        ).fetchone()
+        # The cost is wasted if the user did not get a video from that attempt.
+        cost = conn.execute(
+            """SELECT coalesce(sum(provider_cost_paise) FILTER (WHERE status = 'succeeded'), 0) AS delivered,
+                      coalesce(sum(provider_cost_paise) FILTER (WHERE status <> 'succeeded'), 0) AS wasted
+               FROM generation_attempts"""
+        ).fetchone()
+    numbers = {key: float(value) for key, value in {**totals, **cost}.items()}
+    return {"jobs": {row["status"]: row["n"] for row in by_status}, **numbers}
+
+
 # --- Helpers: use these only inside a transaction ---
 
 def _ledger(conn, user_id, job_id, entry_type: str, amount: int) -> None:

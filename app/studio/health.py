@@ -1,4 +1,4 @@
-"""Container health checks: python -m studio.health api|worker|reconciler"""
+"""Container health checks: python -m studio.health api|worker|reconciler|probe"""
 import sys
 import time
 import urllib.request
@@ -32,9 +32,14 @@ def reconciler() -> bool:
     return time.time() - ALIVE_FILE.stat().st_mtime < config.RECONCILE_SECONDS * 3 + 15
 
 
+def probe() -> bool:
+    from .probe import ALIVE_FILE
+    return time.time() - ALIVE_FILE.stat().st_mtime < config.integer("PROBE_SECONDS", 30) * 3
+
+
 if __name__ == "__main__":
     try:
-        healthy = {"api": api, "worker": worker, "reconciler": reconciler}[sys.argv[1]]()
+        healthy = {"api": api, "worker": worker, "reconciler": reconciler, "probe": probe}[sys.argv[1]]()
     except Exception as error:
         print(error)
         healthy = False

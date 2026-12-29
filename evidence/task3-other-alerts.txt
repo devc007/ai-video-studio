@@ -1,0 +1,5 @@
+Planned test: docker compose kill -s SIGKILL worker
+11:43:38 UTC worker killed
+11:43:57 UTC firing VideoJobsFailing: 40% of video jobs failed in the last 10 minutes
+11:44:57 UTC resolved VideoJobsFailing: 40% of video jobs failed in the last 10 minutes
+11:45:37 UTC firing NoWorkerAlive: No worker is alive, so video jobs only wait

@@ -271,3 +271,50 @@ def test_app_role_has_limited_access(statement):
     with psycopg.connect(os.environ["DATABASE_URL"]) as conn:
         with pytest.raises(psycopg.errors.InsufficientPrivilege):
             conn.execute(statement)
+
+
+# --- Monitoring ---
+
+def metric(name, **labels):
+    from prometheus_client import REGISTRY
+    return REGISTRY.get_sample_value(name, labels) or 0
+
+
+def test_request_metrics_use_the_route_pattern(user):
+    labels = {"method": "GET", "route": "/api/jobs/{job_id}", "status": "404"}
+    before = metric("studio_http_requests_total", **labels)
+    user.get(f"/api/jobs/{uuid.uuid4()}")
+    assert metric("studio_http_requests_total", **labels) == before + 1
+
+
+def test_job_metrics(user):
+    from studio.metrics import StudioCollector
+
+    def read():
+        return {(s.name, *s.labels.values()): s.value for m in StudioCollector().collect() for s in m.samples}
+    before = read()
+    for prompt in ("fictional lamp", "[invalid] fictional lamp"):
+        worker.run_generation(generate(user, prompt).json()["job_id"])
+    generate(user)
+    after = read()
+    assert after["studio_jobs_finished_total", "succeeded"] == before["studio_jobs_finished_total", "succeeded"] + 1
+    assert after["studio_jobs_finished_total", "failed"] == before["studio_jobs_finished_total", "failed"] + 1
+    assert after["studio_jobs_active", "queued"] == before["studio_jobs_active", "queued"] + 1
+    assert after["studio_dependency_up", "postgres"] == after["studio_dependency_up", "redis"] == 1
+
+
+@pytest.mark.parametrize("address, broken", [
+    ("/api", []),
+    ("http://localhost:8000/api", ["api_address", "generate_route"]),
+])
+def test_probe_finds_a_wrong_api_address(monkeypatch, address, broken):
+    from studio import probe
+
+    def fake_fetch(url, method="GET", body=None):
+        if not url.startswith("http://proxy:8080"):
+            raise ConnectionRefusedError("connection refused")
+        path = url.removeprefix("http://proxy:8080")
+        return {"/": (200, '<script src="/app.js">'), "/app.js": (200, f'const API = "{address}";'),
+                "/api/healthz": (200, ""), "/api/generate": (401, "")}[path]
+    monkeypatch.setattr(probe, "fetch", fake_fetch)
+    assert [name for name, error in probe.run("http://proxy:8080").items() if error] == broken

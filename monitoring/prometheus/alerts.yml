@@ -1,0 +1,94 @@
+# "runbook" is the section in docs/ALERTS.md that tells you what to do.
+groups:
+  - name: user-journey
+    rules:
+      # Finds the fictional incident: the live frontend calls http://localhost:8000/api
+      - alert: FrontendCannotReachApi
+        expr: min(studio_probe_success) == 0
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: The live website cannot reach the API, so Generate Video fails for all users
+          runbook: docs/ALERTS.md#frontendcannotreachapi
+
+      # Second method for the same incident. It uses real traffic and does not need the cause.
+      - alert: UsersActiveButNoVideoRequests
+        expr: >
+          increase(studio_signups_total[3m]) + increase(studio_logins_total[3m]) >= 5
+          and increase(studio_generate_requests_total[3m]) == 0
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: Users sign up or log in, but no Generate Video request arrives
+          runbook: docs/ALERTS.md#usersactivebutnovideorequests
+
+  - name: jobs
+    rules:
+      - alert: NoWorkerAlive
+        expr: studio_workers_alive == 0
+        for: 30s
+        labels: {severity: critical}
+        annotations:
+          summary: No worker is alive, so video jobs only wait
+          runbook: docs/ALERTS.md#noworkeralive
+
+      - alert: VideoJobsFailing
+        expr: >
+          sum(increase(studio_jobs_finished_total{status="failed"}[10m]))
+          / sum(increase(studio_jobs_finished_total[10m])) > 0.2
+          and sum(increase(studio_jobs_finished_total[10m])) >= 5
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: "{{ $value | humanizePercentage }} of video jobs failed in the last 10 minutes"
+          runbook: docs/ALERTS.md#videojobsfailing
+
+      - alert: QueueWaitTooLong
+        expr: studio_queue_oldest_wait_seconds > 300
+        for: 1m
+        labels: {severity: warning}
+        annotations:
+          summary: "The oldest job has waited {{ $value | humanizeDuration }}"
+          runbook: docs/ALERTS.md#queuewaittoolong
+
+      - alert: CreditMismatch
+        expr: studio_credit_mismatches > 0
+        labels: {severity: critical}
+        annotations:
+          summary: "{{ $value }} credit balances do not agree with the ledger"
+          runbook: docs/ALERTS.md#creditmismatch
+
+      - alert: ProviderCostWasted
+        expr: increase(studio_provider_cost_paise_total{result="wasted"}[1h]) > 20000
+        labels: {severity: warning}
+        annotations:
+          summary: More than ₹200 (simulated) went to videos that users did not get in the last hour
+          runbook: docs/ALERTS.md#providercostwasted
+
+  - name: platform
+    rules:
+      - alert: ApiErrorsHigh
+        expr: >
+          sum(rate(studio_http_requests_total{status=~"5.."}[5m]))
+          / sum(rate(studio_http_requests_total[5m])) > 0.05
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: "{{ $value | humanizePercentage }} of API requests give a server error"
+          runbook: docs/ALERTS.md#apierrorshigh
+
+      - alert: MonitoringTargetDown
+        expr: up == 0
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: "Prometheus cannot reach {{ $labels.job }}"
+          runbook: docs/ALERTS.md#monitoringtargetdown
+
+      - alert: DependencyDown
+        expr: studio_dependency_up == 0
+        for: 30s
+        labels: {severity: critical}
+        annotations:
+          summary: "{{ $labels.name }} does not answer"
+          runbook: docs/ALERTS.md#dependencydown

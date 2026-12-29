@@ -1,0 +1,5 @@
+17:47:41 proxy      info    proxy_request  method=POST path=/api/generate status=202 duration_s=0.013 client_ip=172.19.0.1
+17:47:41 api        info    job_created    user_id=ab7d9fd4-123d-4533-adcb-aaeba8bfc251
+17:47:41 api        info    http_request   method=POST path=/api/generate status=202 duration_ms=10.7 user_id=ab7d9fd4-123d-4533-adcb-aaeba8bfc251
+17:47:41 worker     info    job_started    provider_job_id=sim_1798546661_31_reject_08e75cc9 attempt=1
+17:48:16 worker     warning job_failed     error=The provider rejected the prompt provider_cost_paise=0 attempt=1

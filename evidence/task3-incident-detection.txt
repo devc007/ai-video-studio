@@ -1,0 +1,12 @@
+Before the test: the probe passes and no alert timer runs
+[   0s] The bad frontend is live (17:17:46)
+[   3s] The live page calls http://localhost:8000/api
+[   3s] ALERT QueueWaitTooLong arrived after 1 s
+[  98s] ALERT FrontendCannotReachApi arrived after 96 s
+[ 197s] ALERT UsersActiveButNoVideoRequests arrived after 196 s
+[ 202s] 38 sign-ups worked, 38 Generate Video clicks failed
+[ 202s] PASS  FrontendCannotReachApi in less than 5 minutes
+[ 202s] PASS  UsersActiveButNoVideoRequests in less than 5 minutes
+[ 203s] The good frontend is live again
+[ 219s] RESOLVED message for FrontendCannotReachApi arrived
+[ 219s] DONE

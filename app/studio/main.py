@@ -9,7 +9,7 @@ from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from . import auth, config, db, jobs, log, queueing
+from . import api_metrics, auth, config, db, jobs, log, metrics, queueing
 
 
 @asynccontextmanager
@@ -41,6 +41,10 @@ async def request_log(request: Request, call_next):
         response = JSONResponse({"detail": "Internal error", "request_id": request_id}, 500)
     response.headers["X-Request-ID"] = request_id
     if request.url.path not in ("/api/healthz", "/api/readyz"):
+        # The route pattern, not the path: one label for all job IDs
+        route = getattr(request.scope.get("route"), "path", "unmatched")
+        api_metrics.observe_request(request.method, route, response.status_code,
+                                time.perf_counter() - start)
         log.event("http_request", request_id=request_id, method=request.method,
                   path=request.url.path, status=response.status_code,
                   duration_ms=round((time.perf_counter() - start) * 1000, 1),
@@ -68,6 +72,7 @@ def signup(body: Credentials, response: Response):
     user = auth.signup(body.email, body.password)
     if user is None:
         raise HTTPException(409, "This email is already in use")
+    api_metrics.SIGNUPS.inc()
     return _start_session(response, user)
 
 
@@ -76,6 +81,7 @@ def login(body: Credentials, response: Response):
     user = auth.login(body.email, body.password)
     if user is None:
         raise HTTPException(401, "Wrong email or password")
+    api_metrics.LOGINS.inc()
     return _start_session(response, user)
 
 
@@ -92,6 +98,7 @@ def me(user: User):
 @app.post("/api/generate", status_code=202)
 def generate(body: GenerateRequest, request: Request, user: User,
              idempotency_key: Annotated[str, Header(min_length=8, max_length=100)]):
+    api_metrics.GENERATE_REQUESTS.inc()
     request_id = request.state.request_id
     try:
         job, created = jobs.create(user["id"], body.prompt, idempotency_key, request_id)
@@ -143,5 +150,6 @@ if __name__ == "__main__":
     import uvicorn
 
     log.setup("api")
+    metrics.serve()
     uvicorn.run(app, host="0.0.0.0", port=8000, log_config=None, access_log=False,
                 server_header=False)

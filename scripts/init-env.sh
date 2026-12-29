@@ -1,13 +1,21 @@
 #!/usr/bin/env bash
-# Makes .env from .env.example and replaces each "change-me" with a random value.
+# Makes .env from .env.example. Each "change-me" becomes a random value.
+# If .env exists, it adds only the missing settings and changes nothing else.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-[ ! -e .env ] || { echo ".env exists already. No change."; exit 0; }
 umask 077
+new=0
+[ -e .env ] || { new=1; : > .env; }
 while IFS= read -r line; do
+  name="${line%%=*}"
   case "$line" in
-    *=change-me) echo "${line%change-me}$(openssl rand -hex 32)" ;;
-    *) echo "$line" ;;
+    [A-Z]*=*) ! grep -q "^$name=" .env || continue ;;
+    *) [ "$new" = 1 ] || continue ;;
   esac
-done < .env.example > .env
-echo "Made .env with random secrets."
+  case "$line" in
+    *=change-me) line="$name=$(openssl rand -hex 32)" ;;
+  esac
+  echo "$line" >> .env
+  [ "$new" = 1 ] || echo "Added $name"
+done < .env.example
+echo ".env is ready."

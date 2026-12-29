@@ -4,7 +4,7 @@ A small, fictional AI application for the EDXSO DevSecOps assignment. A user pay
 
 > All users, prices, and products here are fictional.
 
-**Status:** Tasks 1 and 2 (job queue, credits, infrastructure, deployment). Monitoring, Row Level Security, rate limits, and CI/CD scans are not in this version. Do not put it on the internet.
+**Status:** Tasks 1 to 3 (job queue, credits, infrastructure, deployment, monitoring). Row Level Security, rate limits, and CI/CD scans are not in this version. Do not put it on the internet.
 
 ## Start
 
@@ -34,9 +34,17 @@ flowchart LR
     rec[Reconciler] --> pg
     rec --> redis
   end
+  subgraph monitoring[Monitoring network]
+    probe[Probe<br/>synthetic user] --> proxy
+    prom[Prometheus] --> am[Alertmanager] --> recv[Alert receiver]
+    graf[Grafana] --> prom
+  end
+  prom -.->|metrics| api
+  prom -.->|metrics| rec
+  prom -.->|metrics| probe
 ```
 
-The API is on both networks. Only the proxy publishes a port, and only on `127.0.0.1`.
+Users can reach only the proxy. Grafana, Prometheus, and Alertmanager have ports for the operator. All ports are open on `127.0.0.1` only.
 
 Postgres is the source of truth. Redis only tells a worker which job to examine. If Redis loses a message, the job is still in Postgres and the reconciler adds it to the queue again.
 
@@ -96,6 +104,31 @@ User credits and provider cost are different. The `generation_attempts` table re
 - Rollback does not change the database. Each migration must therefore work with the previous version of the code. Add new columns first, and remove old columns in a later release.
 - A deployment stops running workers. The reconciler continues their jobs on the new worker.
 
+## Monitoring
+
+| Tool | Address | Login |
+|---|---|---|
+| Grafana dashboard | <http://localhost:3001> | `admin`, and `GRAFANA_PASSWORD` from `.env` |
+| Prometheus | <http://localhost:9090/alerts> | none, local port only |
+| Alertmanager | <http://localhost:9093> | none, local port only |
+
+The dashboard shows request rate, error rate, response time, queue length, finished and failed jobs, live workers, credit mismatches, and provider cost.
+
+There are 10 alerts. Each one has steps in [docs/ALERTS.md](docs/ALERTS.md). Two of them find the fictional incident in different ways:
+
+| Alert | Method | Measured time |
+|---|---|---|
+| `FrontendCannotReachApi` | A probe reads the live page every 30 seconds and calls the API address in it | 96 s |
+| `UsersActiveButNoVideoRequests` | Users sign up or log in, but no video request arrives | 196 s (243 s in an earlier run) |
+
+An API error alert cannot find this incident, because the failed requests never reach the API.
+
+All services write JSON logs. The proxy makes a request ID, and the job keeps it. To follow one user journey through all services:
+
+```bash
+python3 scripts/trace.py <job ID or request ID>
+```
+
 ## Configuration
 
 `scripts/init-env.sh` makes `.env` from [.env.example](.env.example). Git ignores `.env`.
@@ -106,6 +139,8 @@ User credits and provider cost are different. The `generation_attempts` table re
 | `APP_DB_PASSWORD` | Secret. Limited database role for the application |
 | `REDIS_PASSWORD` | Secret. Queue |
 | `JWT_SECRET` | Secret. Signs the user sessions |
+| `GRAFANA_PASSWORD` | Secret. Grafana `admin` user. Used only when Grafana starts for the first time |
+| `GRAFANA_PORT` | Local port, default 3001 |
 | `APP_VERSION` | Active image tag. The scripts change it |
 | `HTTP_PORT` | Local port, default 8080 |
 | `COOKIE_SECURE` | Set to `true` with HTTPS |
@@ -118,6 +153,8 @@ User credits and provider cost are different. The `generation_attempts` table re
 
 ```bash
 ./scripts/test.sh                       # automatic tests, separate temporary database
+./scripts/test_alerts.sh                # alert rule tests
+python3 scripts/incident_demo.py        # repeats the incident, about 5 minutes
 python3 scripts/smoke_test.py --full    # live test, waits for one complete job
 ```
 
@@ -127,15 +164,24 @@ Measured on 29 December 2026 on one Ubuntu 24.04 laptop (12 CPU threads, 14 GB m
 
 | File | Shows |
 |---|---|
-| [task1-automatic-tests.txt](evidence/task1-automatic-tests.txt) | 23 tests: credits, retries, crash recovery, access |
+| [task1-automatic-tests.txt](evidence/task1-automatic-tests.txt) | 27 tests: credits, retries, crash recovery, access, monitoring |
 | [task1-live-verification.txt](evidence/task1-live-verification.txt) | All workers killed during real jobs, then recovery, credits, and a log trace. Repeat it with `python3 scripts/verify_live.py` |
 | [task2-deploy-rollback.txt](evidence/task2-deploy-rollback.txt) | Good deployment, a planned bad frontend that the smoke test stops, and a manual rollback |
+| [task3-dashboard-alert-firing.png](evidence/task3-dashboard-alert-firing.png) | Live dashboard during the repeated incident |
+| [task3-alertmanager.png](evidence/task3-alertmanager.png) | The same alert in Alertmanager |
+| [task3-incident-detection.txt](evidence/task3-incident-detection.txt) | Measured detection times. `QueueWaitTooLong` is there because of an earlier planned worker stop |
+| [task3-other-alerts.txt](evidence/task3-other-alerts.txt) | `NoWorkerAlive` and `VideoJobsFailing` in planned tests |
+| [task3-trace.txt](evidence/task3-trace.txt) | One failed job, followed through the proxy, API, and worker |
 | [task1-web-page.png](evidence/task1-web-page.png) | The web page |
 
 ## Known limitations
 
 - The smoke test runs after the new version is live. In the evidence, users could get the bad frontend for less than one minute. A test before the switch (blue-green deployment) would prevent this.
 
+- Alerts go to a local log, not to a person. Production needs Slack, email, or a pager.
+- Monitoring runs on the same machine as the app. If the machine stops, no alert is sent. An external uptime check would find this.
+- There is no central log storage. Docker deletes the logs of a container when a deployment replaces it, so `trace.py` finds only newer entries. Loki would solve this.
+- The probe checks the API address, but it is not a full browser. It does not find an error in other JavaScript code.
 - Everything runs on one machine. There is no high availability and no database backup.
 - One worker processes one job at a time. Use `docker compose up -d --scale worker=3` for more.
 - A crash in the short time between the provider call and the save of its ID can cause one more paid call. A real provider must receive the attempt ID as its idempotency key.

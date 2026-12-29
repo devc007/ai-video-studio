@@ -8,12 +8,16 @@ flock -n 9 || { echo "Another deployment is in progress." >&2; exit 1; }
 step() { echo "[$(date +%H:%M:%S)] $*"; }
 setting() { sed -n "s/^$1=//p" .env | tail -1; }
 
-# Wait until each long-running service is healthy.
+# Wait until each main service is healthy.
 all_healthy() {
-  local expected=6 healthy=0
+  local services=(proxy api worker reconciler postgres redis) states healthy
+  local expected=${#services[@]}
   for _ in $(seq 1 45); do
-    healthy="$(docker compose ps --format '{{.Health}}' | grep -cx healthy || true)"
-    [ "$healthy" -lt "$expected" ] || { echo "  PASS  All $expected services are healthy"; return 0; }
+    states="$(docker compose ps --format '{{.Service}} {{.Health}}' "${services[@]}" | sort -u)"
+    healthy="$(grep -c ' healthy$' <<<"$states" || true)"
+    if [ "$healthy" -eq "$expected" ] && [ "$(wc -l <<<"$states")" -eq "$expected" ]; then
+      echo "  PASS  All $expected main services are healthy"; return 0
+    fi
     sleep 2
   done
   echo "  FAIL  Only $healthy of $expected services are healthy"

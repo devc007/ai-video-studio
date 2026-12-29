@@ -1,0 +1,64 @@
+# Unit tests for the alert rules. Run: ./scripts/test_alerts.sh
+rule_files: [alerts.yml]
+evaluation_interval: 10s
+
+tests:
+  - name: The incident fires the probe alert in less than 2 minutes
+    interval: 10s
+    input_series:
+      - series: 'studio_probe_success{check="page"}'
+        values: '1x60'
+      - series: 'studio_probe_success{check="api_address"}'
+        values: '1x11 0x60'          # the bad frontend goes live at 2 minutes
+    alert_rule_test:
+      - {eval_time: 1m50s, alertname: FrontendCannotReachApi, exp_alerts: []}
+      - eval_time: 3m30s
+        alertname: FrontendCannotReachApi
+        exp_alerts:
+          - exp_labels: {severity: critical}
+            exp_annotations:
+              summary: The live website cannot reach the API, so Generate Video fails for all users
+              runbook: docs/ALERTS.md#frontendcannotreachapi
+
+  - name: Sign-ups without video requests fire the traffic alert in less than 5 minutes
+    interval: 10s
+    input_series:
+      - series: 'studio_signups_total{job="api"}'
+        values: '0+1x90'
+      - series: 'studio_logins_total{job="api"}'
+        values: '0x90'
+      - series: 'studio_generate_requests_total{job="api"}'
+        values: '0+1x30 30x60'       # Generate Video stops at 5 minutes
+    alert_rule_test:
+      - {eval_time: 5m, alertname: UsersActiveButNoVideoRequests, exp_alerts: []}
+      - eval_time: 9m50s
+        alertname: UsersActiveButNoVideoRequests
+        exp_alerts:
+          - exp_labels: {severity: critical, job: api}
+            exp_annotations:
+              summary: Users sign up or log in, but no Generate Video request arrives
+              runbook: docs/ALERTS.md#usersactivebutnovideorequests
+
+  - name: A quiet night without users fires nothing
+    interval: 10s
+    input_series:
+      - {series: 'studio_signups_total{job="api"}', values: '7x90'}
+      - {series: 'studio_logins_total{job="api"}', values: '3x90'}
+      - {series: 'studio_generate_requests_total{job="api"}', values: '9x90'}
+    alert_rule_test:
+      - {eval_time: 10m, alertname: UsersActiveButNoVideoRequests, exp_alerts: []}
+
+  - name: Job failures fire above 20 percent, but not for one failure
+    interval: 10s
+    input_series:
+      - {series: 'studio_jobs_finished_total{status="failed"}', values: '0x6 1x60 1+1x60'}
+      - {series: 'studio_jobs_finished_total{status="succeeded"}', values: '0x120'}
+    alert_rule_test:
+      - {eval_time: 9m, alertname: VideoJobsFailing, exp_alerts: []}
+      - eval_time: 15m
+        alertname: VideoJobsFailing
+        exp_alerts:
+          - exp_labels: {severity: critical}
+            exp_annotations:
+              summary: 100% of video jobs failed in the last 10 minutes
+              runbook: docs/ALERTS.md#videojobsfailing
