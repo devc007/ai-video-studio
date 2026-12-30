@@ -1,0 +1,11 @@
+Command: ./scripts/test_refund.sh, 30 December 2026
+PASS  A wrong expected number stops the script
+PASS  The dry run finds 312 deductions, 140 users, 312 credits, 2 refunded already
+PASS  The dry run changes nothing
+PASS  The real run makes 310 refunds
+PASS  The balances are 310 credits higher
+PASS  A second run makes 0 refunds
+PASS  Success, running job, and earlier failure got no refund
+PASS  All other users have their 10 credits again
+
+Credits in the repeated incident (task 3 tests): 173 test users, 173 with all 10 credits, 0 jobs.

@@ -56,6 +56,7 @@ jobs:
         with: {persist-credentials: false}
       - run: ./scripts/test.sh
       - run: ./scripts/test_alerts.sh
+      - run: ./scripts/test_refund.sh
 
   images:
     name: Image scan (blocks on high with a fix)

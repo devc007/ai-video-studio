@@ -4,7 +4,7 @@ A small, fictional AI application for the EDXSO DevSecOps assignment. A user pay
 
 > All users, prices, and products here are fictional.
 
-**Status:** Tasks 1, 2, 3, 4, 6, and 7 (job queue, credits, infrastructure, deployment, monitoring, load test, security, CI/CD scans). The postmortem is not in this version. Do not put it on the internet.
+**Status:** All 7 tasks are complete: job queue, credits, infrastructure, deployment, monitoring, load test, postmortem, security, and CI/CD scans. This is a demo. Do not put it on the internet.
 
 ## Start
 
@@ -150,6 +150,7 @@ Login broke first: many password checks at the same time used all API memory. Th
 
 - [docs/DEVSECOPS.md](docs/DEVSECOPS.md): the reasons, exceptions, and how the pipeline protects itself
 - [docs/INCIDENT_RESPONSE.md](docs/INCIDENT_RESPONSE.md): runbook for triage, containment, evidence, repair, recovery, and communication
+- [docs/POSTMORTEM.md](docs/POSTMORTEM.md): blameless postmortem of the fictional incident, with a tested refund plan
 
 ```bash
 ./scripts/scan.sh secrets                        # also: dependencies, config, images, third-party
@@ -211,6 +212,7 @@ python3 scripts/trace.py <job ID or request ID>
 ```bash
 ./scripts/test.sh                       # automatic tests, separate temporary database
 ./scripts/test_alerts.sh                # alert rule tests
+./scripts/test_refund.sh                # refund script of the postmortem, temporary database
 python3 scripts/incident_demo.py        # repeats the incident, about 5 minutes
 python3 scripts/smoke_test.py --full    # live test, waits for one complete job
 ```
@@ -237,6 +239,7 @@ Measured on 29 and 30 December 2026 on one Ubuntu 24.04 laptop (12 CPU threads, 
 | [task4-chart.png](evidence/task4-chart.png) | Load test, before and after |
 | [run 1](evidence/task4-1-v7-as-is.json), [run 2](evidence/task4-2-v7-no-edge-limits.json), [run 3](evidence/task4-3-v8-25-workers.json) | Raw data of the load test |
 | [task4-security-retest.txt](evidence/task4-security-retest.txt), [shared address](evidence/task4-shared-address.txt) | Security checks again on `v8`, and the limit for one address |
+| [task5-refund-test.txt](evidence/task5-refund-test.txt) | Refund script with 312 failed generations: dry run, real run, second run |
 | [task7-pipeline.txt](evidence/task7-pipeline.txt) | Security gates: result for this project, and planted problems that they block |
 | [task7-runbook-test.txt](evidence/task7-runbook-test.txt) | Commands of the incident runbook, tested on the live stack |
 | [task1-web-page.png](evidence/task1-web-page.png) | The web page |
