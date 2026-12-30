@@ -4,7 +4,7 @@ A small, fictional AI application for the EDXSO DevSecOps assignment. A user pay
 
 > All users, prices, and products here are fictional.
 
-**Status:** Tasks 1, 2, 3, 4, and 6 (job queue, credits, infrastructure, deployment, monitoring, load test, security). The CI/CD scans and postmortem are not in this version. Do not put it on the internet.
+**Status:** Tasks 1, 2, 3, 4, 6, and 7 (job queue, credits, infrastructure, deployment, monitoring, load test, security, CI/CD scans). The postmortem is not in this version. Do not put it on the internet.
 
 ## Start
 
@@ -111,7 +111,7 @@ User credits and provider cost are different. The `generation_attempts` table re
 ## Security
 
 - [docs/SECURITY.md](docs/SECURITY.md): trust boundaries, attack surface, database permissions, edge controls, and the answer to the question on page 5
-- [docs/FINDINGS.md](docs/FINDINGS.md): 20 findings with severity, evidence, fix, owner, and retest result
+- [docs/FINDINGS.md](docs/FINDINGS.md): 24 findings with severity, evidence, fix, owner, and retest result
 
 | | Before (`v5`) | After (`v7`) |
 |---|---|---|
@@ -136,6 +136,26 @@ python3 scripts/scrape_test.py      # copies our own demo content, controls off 
 | API restarts | 1 | 0 |
 
 Login broke first: many password checks at the same time used all API memory. The normal demo uses 2 workers.
+
+## CI/CD and incident response
+
+[GitHub Actions](.github/workflows/ci.yml) runs these checks on each push, each pull request, and every Monday:
+
+| Blocks | Only warns |
+|---|---|
+| Secret in any commit, vulnerable Python package, failed test, failed live security test | – |
+| High or critical vulnerability in our images, if a corrected version exists | The same without a corrected version |
+| High or critical mistake in a Dockerfile | Low or medium mistake |
+| – | Vulnerabilities in third-party images |
+
+- [docs/DEVSECOPS.md](docs/DEVSECOPS.md): the reasons, exceptions, and how the pipeline protects itself
+- [docs/INCIDENT_RESPONSE.md](docs/INCIDENT_RESPONSE.md): runbook for triage, containment, evidence, repair, recovery, and communication
+
+```bash
+./scripts/scan.sh secrets                        # also: dependencies, config, images, third-party
+./scripts/collect_evidence.sh "short reason"     # save the logs before a rollback
+./scripts/rotate_secret.sh JWT_SECRET            # replace a leaked secret
+```
 
 ## Monitoring
 
@@ -217,6 +237,8 @@ Measured on 29 and 30 December 2026 on one Ubuntu 24.04 laptop (12 CPU threads, 
 | [task4-chart.png](evidence/task4-chart.png) | Load test, before and after |
 | [run 1](evidence/task4-1-v7-as-is.json), [run 2](evidence/task4-2-v7-no-edge-limits.json), [run 3](evidence/task4-3-v8-25-workers.json) | Raw data of the load test |
 | [task4-security-retest.txt](evidence/task4-security-retest.txt), [shared address](evidence/task4-shared-address.txt) | Security checks again on `v8`, and the limit for one address |
+| [task7-pipeline.txt](evidence/task7-pipeline.txt) | Security gates: result for this project, and planted problems that they block |
+| [task7-runbook-test.txt](evidence/task7-runbook-test.txt) | Commands of the incident runbook, tested on the live stack |
 | [task1-web-page.png](evidence/task1-web-page.png) | The web page |
 
 ## Known limitations

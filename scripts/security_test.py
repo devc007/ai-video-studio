@@ -106,7 +106,7 @@ code = """
 from studio import queueing
 import time
 job = queueing.queue().enqueue('platform.node')
-for _ in range(100):
+for _ in range(300):  # up to 150 s, because each worker can be busy with a 90 s job
     time.sleep(0.5)
     if job.get_status(refresh=True) in ('finished', 'failed'): break
 print(job.get_status())

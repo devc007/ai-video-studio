@@ -80,6 +80,7 @@ Limitation: this alert needs enough users. The probe covers quiet hours.
 
 1. `docker compose ps -a` and `docker compose logs --tail 50 <service>`
 2. `docker compose up -d <service>`
+3. For the `edge` target, wait one minute first. It repairs itself after a restart of the proxy.
 
 ## DependencyDown
 

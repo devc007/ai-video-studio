@@ -1,0 +1,6 @@
+# Accepted findings. Each entry needs a reason and an end date. After this date, the scan blocks again.
+# Example:
+# vulnerabilities:
+#   - id: CVE-2026-00000
+#     statement: The affected function is not used
+#     expired_at: 2027-01-31

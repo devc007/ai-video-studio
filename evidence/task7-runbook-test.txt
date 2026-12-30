@@ -1,0 +1,29 @@
+Runbook tests on the live local stack, 30 December 2026 (IST)
+
+1. Secret rotation, version v8. The old value must stop working, and the smoke test must pass.
+PASS  JWT_SECRET           old value before: True, old value after: False, new value: smoke test, 10 s
+PASS  API_DB_PASSWORD      old value before: True, old value after: False, new value: True, 12 s
+PASS  WORKER_DB_PASSWORD   old value before: True, old value after: False, new value: True, 21 s
+PASS  REDIS_PASSWORD       old value before: True, old value after: False, new value: True, 30 s
+PASS  POSTGRES_PASSWORD    old value before: True, old value after: False, new value: True, 12 s
+
+2. Evidence script: 21 files with valid checksums. No secret from .env was in them.
+
+3. Credit query: 0 rows on the real data. With one wrong balance (+5, in a cancelled transaction) it found this account:
+   753df576-a1d5-48ce-a9a2-eaaf2dcfb07c | available 15 | ledger 10
+
+4. Stop the proxy: the site was offline and both workers continued. After the start: 200.
+   PROBLEM FOUND on v8: the edge metrics did not return, so two security alerts were blind
+   (AbnormalRequestVolume, and the trap address part of BulkExtraction). MonitoringTargetDown covers this case.
+   Fixed in v9: edge-metrics stops after 60 silent seconds, and Docker starts it in the new network.
+   Retest on v9:
+   14:26:23 proxy container restarted, as after a crash
+   14:26:31 edge target is down
+   14:27:20 edge target is up, without help from a person
+   14:27:20 proxy stopped for 75 seconds, then 'docker compose up -d --no-build': the edge target was up
+
+5. Stop the workers, version v9:
+   New job: 202, status queued, 1 credit reserved
+   51 seconds after the start: succeeded, 1 credit charged
+
+6. 'deny <address>;' in proxy/nginx.conf: the Nginx configuration test passed.

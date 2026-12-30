@@ -25,6 +25,8 @@
 | F12 | Declared scrapers and attack tools were served. `L2` | Edge | Low 4 → Low 2 | Free copies for AI crawlers | Block list | DevOps | 200 → 403 |
 | F19 | About 16 logins at the same time used all API memory and stopped the API. Anyone could cause this without an account. Found by the [load test](LOAD_TEST.md) | API | Critical 16 → Low 4 | No user can log in or use the site | Maximum 4 password checks at the same time | Backend | 50 logins: 0 successful → 50, and no restart |
 | F20 | All users behind one address shared one rate limit | Edge | Medium 9 → Low 4 | A school blocks itself | One limit for each session, and a higher limit for the address | DevOps | 50 users: 1043 of 1500 page refreshes rejected → 0 |
+| F21 | After a restart of the proxy, the edge metrics did not return. Found by the [runbook test](../evidence/task7-runbook-test.txt) | Monitoring | Medium 6 → Low 2 | Two security alerts are blind until a person restarts the service | The service sees the silence and restarts in the new network | DevOps | Returned after 49 s without help (`v9`) |
+| F22 | The proxy image had 39 high or critical scan results (5 critical) with a corrected version. Found by the [image scan](../evidence/task7-pipeline.txt) | Edge | High 10 → Low 4 | A known attack could work on the only public service | Security updates in the build, newer Nginx, four unused modules removed | DevOps | 39 → 0 (`v11`), and the pipeline blocks new ones |
 
 F19 and F20 were found on `v7` and fixed in `v8`. The other fixes passed again on `v8` ([retest](../evidence/task4-security-retest.txt)).
 
@@ -40,6 +42,8 @@ F08 was measured on `v7` with the controls off, because the gallery is new in `v
 | F16 | Test words such as `[fail]` work for all users | Low 2 | Necessary for the demo and the evidence | Set `SIM_TEST_PROMPTS=false` in production | DevOps |
 | F17 | An attacker can block an account with 10 wrong passwords | Low 4 | New risk, caused by the fix for F04 | Add a second check in place of the block | Security |
 | F18 | The API tells the database who the user is | Medium 5 | An attacker with full control of the API can select any user | Limit API access, monitor `RepeatedAccessDenied` | Security |
+| F23 | The images of Grafana, Prometheus, Alertmanager, Postgres, and Redis have known vulnerabilities (Grafana 9 critical, Prometheus 3, Alertmanager 1, Postgres 1, Redis 0) | Medium 6 | They have no public port. The critical one in Postgres is in the helper `gosu`, not in the database | Install newer versions in 7 days, and test the dashboard after it. Before that, do not give these ports to other machines | DevOps |
+| F24 | Our app image has 16 high vulnerabilities in Debian packages without a corrected version | Low 4 | No fix exists | The weekly scan blocks when a fix exists | DevOps |
 
 ## Tests that passed before any change
 

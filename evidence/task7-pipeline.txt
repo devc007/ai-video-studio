@@ -1,0 +1,39 @@
+Security gates, run on a laptop with scripts/scan.sh on 30 December 2026 (IST).
+GitHub Actions runs the same script. "exit 1" stops the pipeline.
+Tools: Gitleaks 8.30.1, pip-audit 2.10.1, Trivy 0.77.0
+
+1. SECRETS (blocks)
+   This project, all 4 commits: no leaks found                                      exit 0
+   Proof: a fake AWS key, added in one commit and deleted in the next: 1 leak found  exit 1
+
+2. PYTHON PACKAGES (blocks)
+   This project: No known vulnerabilities found                                     exit 0
+   Proof: a temporary copy with pyjwt 1.5.0: 17 known vulnerabilities in 1 package  exit 1
+
+3. DOCKERFILES (blocks on high and critical)
+   Before: proxy/Dockerfile, DS-0002 (HIGH), no USER line                           exit 1
+   After:  no high or critical mistake                                              exit 0
+   Warning only: DS-0026 (LOW), no HEALTHCHECK. The health checks are in docker-compose.yml
+
+4. OUR IMAGES (blocks on high and critical with a corrected version)
+   Before: proxy, 39 results (34 high, 5 critical)                                  exit 1
+   Alpine updates only: 6 results left (2 high, 4 critical), all in Nginx 1.30.6    exit 1
+           The base image pins the Nginx version, so the update skipped it without a message.
+   Nginx 1.30.9 from its own signed repository: 0 results                           exit 0
+   App image: 0 results with a corrected version
+   Warning only: app image, 16 high results in Debian packages without a corrected version
+   Proof: a scan that cannot load its vulnerability database also stops the pipeline exit 1
+
+5. THIRD-PARTY IMAGES (warns). High / critical with a corrected version:
+   grafana 12.0.2:       94 / 9
+   prometheus v3.5.0:    53 / 3
+   alertmanager v0.28.1: 51 / 1
+   postgres 17-alpine:   30 / 1 (in the helper program gosu)
+   redis 7-alpine:        5 / 0
+
+6. WORKFLOW FILE: actionlint 1.7.12 found no error.
+   The workflow has not run on GitHub yet, because the repository is not published.
+
+7. AFTER THE FIXES, version v11: 45 of 45 automatic tests, 22 of 22 live security checks, and the alert rule tests passed.
+   The first run on v11 had 21 of 22: check Q1 waited 50 seconds, but both workers were busy for more than 70 seconds.
+   The worker did refuse the message (log: queue_message_refused). The test now waits up to 150 seconds.

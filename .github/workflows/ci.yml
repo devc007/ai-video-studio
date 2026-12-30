@@ -1,0 +1,94 @@
+# Tests and security gates. The policy (what blocks, what warns) is in docs/DEVSECOPS.md
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    # Every Monday. New vulnerabilities also appear in old code.
+    - cron: "0 4 * * 1"
+  workflow_dispatch:
+
+# The pipeline can read the code and nothing else. It needs no stored secrets.
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+# Each action has a commit ID and not a tag, because a tag can change.
+jobs:
+  secrets:
+    name: Secret scan (blocks)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {fetch-depth: 0, persist-credentials: false}
+      - run: ./scripts/scan.sh secrets
+
+  dependencies:
+    name: Dependency scan (blocks)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - run: ./scripts/scan.sh dependencies
+
+  config:
+    name: Dockerfile check (blocks on high)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - run: ./scripts/scan.sh config
+
+  tests:
+    name: Tests and alert rules (blocks)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - run: ./scripts/test.sh
+      - run: ./scripts/test_alerts.sh
+
+  images:
+    name: Image scan (blocks on high with a fix)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env: {APP_VERSION: ci}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - run: ./scripts/init-env.sh
+      - run: docker compose build --pull
+      - run: ./scripts/scan.sh images
+
+  third-party:
+    name: Third-party images (warns)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - run: ./scripts/scan.sh third-party
+
+  live:
+    name: Deploy and attack the live stack (blocks)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      # init-env.sh makes random secrets for this run only.
+      - run: ./scripts/init-env.sh
+      - run: ./scripts/deploy.sh ci
+      - run: python3 scripts/security_test.py
+      - name: Logs of a failed run
+        if: failure()
+        run: docker compose logs --tail 60 api proxy worker migrate
