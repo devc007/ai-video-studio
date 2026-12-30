@@ -32,8 +32,19 @@ Tools: Gitleaks 8.30.1, pip-audit 2.10.1, Trivy 0.77.0
    redis 7-alpine:        5 / 0
 
 6. WORKFLOW FILE: actionlint 1.7.12 found no error.
-   The workflow has not run on GitHub yet, because the repository is not published.
+   The first run on GitHub is in part 8.
 
 7. AFTER THE FIXES, version v11: 45 of 45 automatic tests, 22 of 22 live security checks, and the alert rule tests passed.
    The first run on v11 had 21 of 22: check Q1 waited 50 seconds, but both workers were busy for more than 70 seconds.
    The worker did refuse the message (log: queue_message_refused). The test now waits up to 150 seconds.
+
+8. GITHUB ACTIONS, first run on main, commit 037c238, 30 December 2026, 2 minutes: all 7 jobs passed.
+   https://github.com/devc007/ai-video-studio/actions/runs/52764921147
+   It built the images without a local cache. 45 of 45 tests, 22 of 22 live security checks, 7 commits without a secret.
+   It showed the warnings of parts 4 and 5.
+
+9. REAL UPDATES THAT THE PIPELINE STOPPED. Dependabot made 6 pull requests on the same day. 4 passed, 2 were blocked:
+   Pull request 3, Postgres 17 -> 19: the database did not start, so the tests and the live test failed.
+   https://github.com/devc007/ai-video-studio/actions/runs/52765039492
+   Pull request 5, Python 3.12 -> 3.15: the image scan found 1 high vulnerability with a corrected version (CVE-2025-47273).
+   https://github.com/devc007/ai-video-studio/actions/runs/52765051197

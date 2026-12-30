@@ -1,5 +1,7 @@
 # AI Video Studio
 
+[![CI](https://github.com/devc007/ai-video-studio/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/devc007/ai-video-studio/actions/workflows/ci.yml?query=branch%3Amain)
+
 A small, fictional AI application for the EDXSO DevSecOps assignment. A user pays credits to generate a video. The video provider is simulated: a job waits 30–90 seconds and makes no real video.
 
 > All users, prices, and products here are fictional.
@@ -264,7 +266,7 @@ Measured on 29 and 30 December 2026 on one Ubuntu 24.04 laptop (12 CPU threads, 
 | [run 1](evidence/task4-1-v7-as-is.json), [run 2](evidence/task4-2-v7-no-edge-limits.json), [run 3](evidence/task4-3-v8-25-workers.json) | Raw data of the load test |
 | [task4-security-retest.txt](evidence/task4-security-retest.txt), [shared address](evidence/task4-shared-address.txt) | Security checks again on `v8`, and the limit for one address |
 | [task5-refund-test.txt](evidence/task5-refund-test.txt) | Refund script with 312 failed generations: dry run, real run, second run |
-| [task7-pipeline.txt](evidence/task7-pipeline.txt) | Security gates: result for this project, and planted problems that they block |
+| [task7-pipeline.txt](evidence/task7-pipeline.txt) | Security gates: result for this project, planted problems, and two real updates that they blocked |
 | [task7-runbook-test.txt](evidence/task7-runbook-test.txt) | Commands of the incident runbook, tested on the live stack |
 | [task1-web-page.png](evidence/task1-web-page.png) | The web page |
 
