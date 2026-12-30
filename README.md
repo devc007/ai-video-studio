@@ -4,7 +4,7 @@ A small, fictional AI application for the EDXSO DevSecOps assignment. A user pay
 
 > All users, prices, and products here are fictional.
 
-**Status:** Tasks 1, 2, 3, and 6 (job queue, credits, infrastructure, deployment, monitoring, security). The load test, CI/CD scans, and postmortem are not in this version. Do not put it on the internet.
+**Status:** Tasks 1, 2, 3, 4, and 6 (job queue, credits, infrastructure, deployment, monitoring, load test, security). The CI/CD scans and postmortem are not in this version. Do not put it on the internet.
 
 ## Start
 
@@ -111,17 +111,31 @@ User credits and provider cost are different. The `generation_attempts` table re
 ## Security
 
 - [docs/SECURITY.md](docs/SECURITY.md): trust boundaries, attack surface, database permissions, edge controls, and the answer to the question on page 5
-- [docs/FINDINGS.md](docs/FINDINGS.md): 18 findings with severity, evidence, fix, owner, and retest result
+- [docs/FINDINGS.md](docs/FINDINGS.md): 20 findings with severity, evidence, fix, owner, and retest result
 
 | | Before (`v5`) | After (`v7`) |
 |---|---|---|
 | Security test | 6 pass, 13 fail | 22 pass, 0 fail |
 | Critical and high findings | 7 | 1 (open: automatic sign-ups need email confirmation) |
 
+The load test then found one more critical problem in `v7` (F19). It is fixed in `v8`, and all 22 checks passed again.
+
 ```bash
 python3 scripts/security_test.py    # 22 checks
 python3 scripts/scrape_test.py      # copies our own demo content, controls off and on
 ```
+
+## Load test
+
+50 users at the same time, on one laptop. Full report: [docs/LOAD_TEST.md](docs/LOAD_TEST.md)
+
+| | Before (`v7`, 1 worker) | After (`v8`, 25 workers) |
+|---|---|---|
+| Successful logins | 0 of 50 | 50 of 50 |
+| Videos finished in 180 seconds | 3 of 50 (rate limits off) | 50 of 50 |
+| API restarts | 1 | 0 |
+
+Login broke first: many password checks at the same time used all API memory. The normal demo uses 2 workers.
 
 ## Monitoring
 
@@ -165,6 +179,8 @@ python3 scripts/trace.py <job ID or request ID>
 | `HTTP_PORT` | Local port, default 8080 |
 | `COOKIE_SECURE` | Set to `true` with HTTPS |
 | `SIGNUP_CREDITS`, `JOB_COST` | Credits for a new account, price of a job |
+| `WORKER_REPLICAS` | Number of workers, default 2. One worker makes one video at a time |
+| `HASH_PARALLEL`, `HASH_WAIT_SECONDS` | Password checks at the same time, and the longest wait |
 | `MAX_ATTEMPTS`, `MAX_RECOVERIES`, `STALE_SECONDS` | Retry and recovery limits |
 | `EDGE_LIMITS`, `TEMPLATES_PER_HOUR`, `SIGNUP_POW_BITS`, `LOGIN_FAILURES_MAX` | Abuse controls |
 | `SIM_MIN_SECONDS`, `SIM_MAX_SECONDS`, `SIM_FAILURE_PERCENT` | Simulated provider |
@@ -181,11 +197,11 @@ python3 scripts/smoke_test.py --full    # live test, waits for one complete job
 
 ## Evidence
 
-Measured on 29 December 2026 on one Ubuntu 24.04 laptop (12 CPU threads, 14 GB memory).
+Measured on 29 and 30 December 2026 on one Ubuntu 24.04 laptop (12 CPU threads, 14 GB memory).
 
 | File | Shows |
 |---|---|
-| [task1-automatic-tests.txt](evidence/task1-automatic-tests.txt) | 44 tests: credits, retries, crash recovery, access, monitoring, security |
+| [task1-automatic-tests.txt](evidence/task1-automatic-tests.txt) | 45 tests: credits, retries, crash recovery, access, monitoring, security |
 | [task1-live-verification.txt](evidence/task1-live-verification.txt) | All workers killed during real jobs, then recovery, credits, and a log trace. Repeat it with `python3 scripts/verify_live.py` |
 | [task2-deploy-rollback.txt](evidence/task2-deploy-rollback.txt) | Good deployment, a planned bad frontend that the smoke test stops, and a manual rollback |
 | [task6-security-before.txt](evidence/task6-security-before.txt), [after](evidence/task6-security-after.txt) | The same 22 security checks before and after the fixes |
@@ -198,6 +214,9 @@ Measured on 29 December 2026 on one Ubuntu 24.04 laptop (12 CPU threads, 14 GB m
 | [task3-incident-detection.txt](evidence/task3-incident-detection.txt) | Measured detection times. `QueueWaitTooLong` is there because of an earlier planned worker stop |
 | [task3-other-alerts.txt](evidence/task3-other-alerts.txt) | `NoWorkerAlive` and `VideoJobsFailing` in planned tests |
 | [task3-trace.txt](evidence/task3-trace.txt) | One failed job, followed through the proxy, API, and worker |
+| [task4-chart.png](evidence/task4-chart.png) | Load test, before and after |
+| [run 1](evidence/task4-1-v7-as-is.json), [run 2](evidence/task4-2-v7-no-edge-limits.json), [run 3](evidence/task4-3-v8-25-workers.json) | Raw data of the load test |
+| [task4-security-retest.txt](evidence/task4-security-retest.txt), [shared address](evidence/task4-shared-address.txt) | Security checks again on `v8`, and the limit for one address |
 | [task1-web-page.png](evidence/task1-web-page.png) | The web page |
 
 ## Known limitations
@@ -209,7 +228,7 @@ Measured on 29 December 2026 on one Ubuntu 24.04 laptop (12 CPU threads, 14 GB m
 - There is no central log storage. Docker deletes the logs of a container when a deployment replaces it, so `trace.py` finds only newer entries. Loki would solve this.
 - The probe checks the API address, but it is not a full browser. It does not find an error in other JavaScript code.
 - Everything runs on one machine. There is no high availability and no database backup.
-- One worker processes one job at a time. Use `docker compose up -d --scale worker=3` for more.
+- One worker processes one job at a time. Set `WORKER_REPLICAS` for more. The number does not follow the queue length automatically.
 - A crash in the short time between the provider call and the save of its ID can cause one more paid call. A real provider must receive the attempt ID as its idempotency key.
 - There is no HTTPS on the local setup. Email addresses are not verified.
 - Secrets are environment variables in `.env`. A production system must use a secrets manager.

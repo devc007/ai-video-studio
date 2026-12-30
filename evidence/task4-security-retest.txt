@@ -1,0 +1,68 @@
+Target http://127.0.0.1:8080, version v8, 2026-12-30 14:00:12 IST
+
+--- Access control
+PASS  A1  A user cannot read the job of another user
+            other user: 404, owner: 200, other user's list: []
+PASS  A2  Private routes need a login
+            {'/me': 401, '/jobs': 401, '/jobs/cadc6627-12ec-46b3-a802-620077bd22fb': 401, '/templates': 401, '/admin/overview': 401}
+PASS  A3  Forged session tokens are rejected
+            {'no algorithm': 401, 'changed user': 401, 'empty signature': 401}
+PASS  A4  A copied session does not work after logout
+            GET /api/me after logout: 401
+PASS  A5  A normal user cannot use admin functions
+            status 403
+--- Database permissions
+PASS  D1  Row Level Security: the API login sees no jobs without a user
+            visible jobs: 0
+PASS  D2  With a user, the API login sees only the jobs of that user
+            1 own, 0 other
+PASS  D3  The API login cannot read the password table
+            ERROR:  permission denied for table users
+PASS  D4  The worker login cannot read the password table
+            ERROR:  permission denied for table users
+PASS  D5  The API login cannot read the internal prompts
+            ERROR:  permission denied for table templates
+--- Queue and files
+PASS  Q1  The worker refuses a function that is not on its list
+            platform.node (harmless) in the queue: JobStatus.FAILED
+PASS  Q2  Only the owner can download a video
+            owner: 200, other user: 404, no login: 401
+--- Exposed information
+PASS  E1  The frontend files contain no secrets or internal addresses
+            8580 characters examined, found: nothing
+PASS  E2  API replies contain no internal fields
+            found: nothing
+PASS  E3  Validation errors do not repeat the password
+            {"detail":[{"field":"body.password","message":"String should have at least 10 characters"}]}
+PASS  E4  Paths that do not exist are not answered with 200
+            {'/.env': 404, '/.git/config': 404, '/metrics': 404, '/wp-login.php': 404, '/docs': 404}
+PASS  E5  API replies have security headers and are not cached
+            missing: nothing
+PASS  E6  Internal services have no open port
+            {'API': False, 'metrics': False, 'Postgres': False, 'Redis': False}
+--- Edge and abuse controls (last, because they start the rate limits)
+PASS  L1  Sign-up without the bot challenge is rejected
+            status 422
+PASS  L2  Declared scrapers and scanners are blocked
+            {'Scrapy/2.11': 403, 'GPTBot/1.2': 403, 'sqlmap/1.8': 403}
+PASS  L3  A burst of 300 requests from one client is limited
+            {200: 39, 429: 261}
+PASS  L4  30 wrong passwords for one account are stopped
+            {401: 10, 429: 20}
+
+RESULT  22 pass, 0 fail, 0 not applicable
+
+
+Controls OFF  (14:01:26)
+  1. Honest scraper (says 'Scrapy')              0 of 120 templates   10 x 403
+  2. Bot that says it is Chrome, one account   120 of 120 templates   10 x 200   0.1 s
+  3. Flood: 400 API requests, 20 at a time     400 x 200   1.6 s
+  4. Same bot with two accounts                120 of 120 templates
+  5. Hidden trap address                       status 404
+
+Controls ON  (14:01:54)
+  1. Honest scraper (says 'Scrapy')              0 of 120 templates   10 x 403
+  2. Bot that says it is Chrome, one account    72 of 120 templates   6 x 200, 4 x 429   0.1 s
+  3. Flood: 400 API requests, 20 at a time     36 x 200, 364 x 429   0.4 s
+  4. Same bot with two accounts                120 of 120 templates
+  5. Hidden trap address                       status 404

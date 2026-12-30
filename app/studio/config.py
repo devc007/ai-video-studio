@@ -37,6 +37,10 @@ SIM_FAILURE_PERCENT = integer("SIM_FAILURE_PERCENT", 0)
 SIM_COST_PAISE = integer("SIM_COST_PAISE", 4000)
 SIM_TEST_PROMPTS = os.environ.get("SIM_TEST_PROMPTS", "false").lower() == "true"
 
+# One password check needs 64 MB of memory. More than 4 in parallel are not faster on 12 CPU threads.
+HASH_PARALLEL = integer("HASH_PARALLEL", 4)
+HASH_WAIT_SECONDS = integer("HASH_WAIT_SECONDS", 10)
+
 # Abuse controls
 SIGNUP_POW_BITS = integer("SIGNUP_POW_BITS", 14)       # 14 bits = about 16 000 hashes for one sign-up
 LOGIN_FAILURES_MAX = integer("LOGIN_FAILURES_MAX", 10) # for one account in 15 minutes

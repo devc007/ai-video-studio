@@ -1,0 +1,233 @@
+{
+ "name": "1-v7-as-is",
+ "date": "2026-12-30T13:43:44+05:30",
+ "settings": {
+  "version": "v7",
+  "workers": 1,
+  "users": 50,
+  "window_seconds": 45,
+  "edge_limits": "on",
+  "api_memory_limit": "1 GiB",
+  "job_seconds": "30-90"
+ },
+ "computer": {
+  "system": "Linux-7.0.0-44-generic-x86_64-with-glibc2.39",
+  "cpu_threads": 12,
+  "docker": "29.1.3",
+  "k6": "v2.4.0"
+ },
+ "steps": {
+  "login": {
+   "status": {
+    "429": 34,
+    "502": 16
+   },
+   "p(95)": 819,
+   "max": 821,
+   "count": 50,
+   "med": 10
+  },
+  "create": {
+   "status": {
+    "202": 41,
+    "429": 9
+   },
+   "med": 284,
+   "p(95)": 421,
+   "max": 428,
+   "count": 50
+  },
+  "refresh": {
+   "status": {
+    "200": 457,
+    "429": 1043
+   },
+   "med": 1,
+   "p(95)": 62,
+   "max": 163,
+   "count": 1500
+  },
+  "burst": {
+   "status": {
+    "202": 46,
+    "429": 404
+   },
+   "count": 450,
+   "med": 1,
+   "p(95)": 331,
+   "max": 508
+  }
+ },
+ "jobs": {
+  "created": 41,
+  "finished_in_window": 0,
+  "wait_seconds_median": 23,
+  "wait_seconds_max": 45,
+  "not_started": 39
+ },
+ "api_restarts": 1,
+ "credit_mismatches": 0,
+ "samples": [
+  {
+   "t": 1.6,
+   "api": "2.332MiB / 1GiB|0.00%"
+  },
+  {
+   "t": 4.3,
+   "api": "51.82MiB / 1GiB|31.20%"
+  },
+  {
+   "t": 7.1,
+   "api": "66.18MiB / 1GiB|43.88%"
+  },
+  {
+   "t": 9.8,
+   "api": "52.22MiB / 1GiB|0.25%"
+  },
+  {
+   "t": 12.5,
+   "api": "52.22MiB / 1GiB|0.26%"
+  },
+  {
+   "t": 15.2,
+   "api": "52.22MiB / 1GiB|0.30%"
+  },
+  {
+   "t": 17.9,
+   "running": 1,
+   "queued": 40,
+   "api": "62.12MiB / 1GiB|49.59%"
+  },
+  {
+   "t": 20.6,
+   "running": 1,
+   "queued": 40,
+   "api": "61.25MiB / 1GiB|0.21%"
+  },
+  {
+   "t": 23.3,
+   "running": 1,
+   "queued": 40,
+   "api": "61.26MiB / 1GiB|0.28%"
+  },
+  {
+   "t": 26.0,
+   "running": 1,
+   "queued": 40,
+   "api": "61.26MiB / 1GiB|0.25%"
+  },
+  {
+   "t": 28.8,
+   "running": 1,
+   "queued": 40,
+   "api": "60.29MiB / 1GiB|45.50%"
+  },
+  {
+   "t": 31.5,
+   "running": 1,
+   "queued": 40,
+   "api": "60MiB / 1GiB|17.00%"
+  },
+  {
+   "t": 34.2,
+   "running": 1,
+   "queued": 40,
+   "api": "60.39MiB / 1GiB|19.51%"
+  },
+  {
+   "t": 36.9,
+   "running": 1,
+   "queued": 40,
+   "api": "61.94MiB / 1GiB|16.58%"
+  },
+  {
+   "t": 39.6,
+   "running": 1,
+   "queued": 40,
+   "api": "60.99MiB / 1GiB|14.83%"
+  },
+  {
+   "t": 42.3,
+   "running": 1,
+   "queued": 40,
+   "api": "59.99MiB / 1GiB|0.26%"
+  },
+  {
+   "t": 45.0,
+   "running": 1,
+   "queued": 40,
+   "api": "60.09MiB / 1GiB|0.23%"
+  },
+  {
+   "t": 47.8,
+   "running": 1,
+   "queued": 40,
+   "api": "60.09MiB / 1GiB|0.25%"
+  },
+  {
+   "t": 50.5,
+   "running": 1,
+   "queued": 40,
+   "api": "60.09MiB / 1GiB|0.26%"
+  },
+  {
+   "t": 53.2,
+   "running": 1,
+   "queued": 40,
+   "api": "60.09MiB / 1GiB|0.24%"
+  },
+  {
+   "t": 55.9,
+   "running": 1,
+   "queued": 40,
+   "api": "60.09MiB / 1GiB|17.52%"
+  },
+  {
+   "t": 58.6,
+   "running": 1,
+   "queued": 40,
+   "api": "60.57MiB / 1GiB|16.89%"
+  },
+  {
+   "t": 61.3,
+   "running": 1,
+   "queued": 40,
+   "api": "61.05MiB / 1GiB|16.82%"
+  },
+  {
+   "t": 64.0,
+   "running": 1,
+   "queued": 39,
+   "succeeded": 1,
+   "api": "60.01MiB / 1GiB|0.20%"
+  },
+  {
+   "t": 66.8,
+   "running": 1,
+   "queued": 39,
+   "succeeded": 1,
+   "api": "60.09MiB / 1GiB|0.26%"
+  },
+  {
+   "t": 69.4,
+   "running": 1,
+   "queued": 39,
+   "succeeded": 1,
+   "api": "60.09MiB / 1GiB|0.28%"
+  },
+  {
+   "t": 72.2,
+   "running": 1,
+   "queued": 39,
+   "succeeded": 1,
+   "api": "59.9MiB / 1GiB|0.26%"
+  },
+  {
+   "t": 74.9,
+   "running": 1,
+   "queued": 39,
+   "succeeded": 1,
+   "api": "59.87MiB / 1GiB|0.25%"
+  }
+ ]
+}

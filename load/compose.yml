@@ -1,0 +1,5 @@
+# Extra settings for the isolated load test stack. The memory limit protects the computer.
+services:
+  api:
+    mem_limit: 1g
+    memswap_limit: 1g

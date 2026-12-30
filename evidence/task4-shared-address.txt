@@ -1,0 +1,2 @@
+Version v8, 2026-12-30 14:02 IST. 1000 requests from one address, each with a new invented session.
+Result in 0.7 s: 235 x 401 (reached the API, refused), 765 x 429 (stopped at the edge). Limit: reserve of 200, then 50 per second.

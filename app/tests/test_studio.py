@@ -399,6 +399,21 @@ def test_worker_refuses_other_functions(server):
     assert [worker.message_allowed(m) for m in (allowed, foreign, callback)] == [True, False, False]
 
 
+def test_password_checks_run_at_most_four_at_a_time(user, monkeypatch):
+    running, highest = [], []
+
+    def slow_verify(*_):
+        running.append(1)
+        highest.append(len(running))
+        time.sleep(0.02)
+        running.pop()
+        raise auth.VerificationError
+    monkeypatch.setattr(auth, "hasher", type("Fake", (), {"verify": staticmethod(slow_verify)}))
+    with ThreadPoolExecutor(20) as pool:
+        list(pool.map(lambda n: auth.login(f"{n}@example.test", "x"), range(40)))
+    assert max(highest) == config.HASH_PARALLEL
+
+
 # --- Monitoring ---
 
 def metric(name, **labels):

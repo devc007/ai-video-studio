@@ -77,6 +77,8 @@ services:
       TEMPLATES_PER_HOUR: ${TEMPLATES_PER_HOUR:-72}
       SIGNUP_POW_BITS: ${SIGNUP_POW_BITS:-14}
       LOGIN_FAILURES_MAX: ${LOGIN_FAILURES_MAX:-10}
+      HASH_PARALLEL: ${HASH_PARALLEL:-4}
+      HASH_WAIT_SECONDS: ${HASH_WAIT_SECONDS:-10}
       JWT_SECRET: ${JWT_SECRET:?Run ./scripts/init-env.sh}
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
       SIGNUP_CREDITS: ${SIGNUP_CREDITS:-10}
@@ -91,6 +93,8 @@ services:
   worker:
     <<: *app
     command: ["python", "-m", "studio.worker"]
+    # One worker runs one job at a time. See docs/LOAD_TEST.md for the correct number.
+    scale: ${WORKER_REPLICAS:-2}
     networks: [backend]
     volumes: ["videos:/videos"]
     environment: *worker-env

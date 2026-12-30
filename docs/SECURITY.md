@@ -92,13 +92,17 @@ Supabase is not used. Its Row Level Security is the same Postgres feature. This 
 
 | Control | Setting |
 |---|---|
-| Rate limit for one address | 10 requests per second, with a reserve of 40 |
-| Login and sign-up limit for one address | 30 requests per minute, with a reserve of 15 |
+| Rate limit for one session (or for one address without a session) | 10 requests per second, with a reserve of 40 |
+| Rate limit for one address, all sessions together | 50 requests per second, with a reserve of 200 |
+| Login and sign-up limit for one address | 60 requests per minute, with a reserve of 100 |
+| Password checks at the same time | 4. Others wait up to 10 seconds, then get `503` |
 | Password guessing | 10 wrong passwords block one account for 15 minutes |
 | Sign-up bot check | A small calculation (proof of work). Each task works once |
 | Template quota | 72 different templates for each user in one hour |
 | Block list | Declared scrapers, AI crawlers, attack tools, and simple attack patterns |
 | Trap address | `robots.txt` forbids it, so each visit is suspicious |
+
+The limits for one address are higher since `v8`, because the [load test](LOAD_TEST.md) showed that 50 users behind one address blocked each other. All 22 security checks passed again on `v8` ([evidence](../evidence/task4-security-retest.txt)).
 
 ### Measured scraping test
 

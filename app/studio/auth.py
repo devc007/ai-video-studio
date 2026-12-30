@@ -1,3 +1,5 @@
+import threading
+from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 
 import jwt
@@ -11,6 +13,7 @@ from .db import api_tx, user_tx
 
 COOKIE = "session"
 hasher = PasswordHasher()
+_hash_slots = threading.BoundedSemaphore(config.HASH_PARALLEL)
 # Used when the email does not exist, so that both cases take the same time.
 DUMMY_HASH = hasher.hash("not-a-real-password")
 
@@ -22,8 +25,20 @@ def _secret() -> str:
     return secret
 
 
+@contextmanager
+def _hash_slot():
+    """Many logins at the same time must wait. Without this, 40 logins need 2.6 GB of memory."""
+    if not _hash_slots.acquire(timeout=config.HASH_WAIT_SECONDS):
+        raise HTTPException(503, "The service is busy. Try again")
+    try:
+        yield
+    finally:
+        _hash_slots.release()
+
+
 def signup(email: str, password: str) -> dict | None:
-    password_hash = hasher.hash(password)
+    with _hash_slot():
+        password_hash = hasher.hash(password)
     try:
         with api_tx() as conn:
             row = conn.execute("SELECT auth_signup(%s, %s, %s) AS id",
@@ -37,7 +52,8 @@ def login(email: str, password: str) -> dict | None:
     with api_tx() as conn:
         user = conn.execute("SELECT * FROM auth_find(%s)", (email.lower(),)).fetchone()
     try:
-        hasher.verify(user["password_hash"] if user else DUMMY_HASH, password)
+        with _hash_slot():
+            hasher.verify(user["password_hash"] if user else DUMMY_HASH, password)
     except VerificationError:
         return None
     return user

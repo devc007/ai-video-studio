@@ -23,6 +23,10 @@
 | F10 | Validation errors repeated the password. `E3` | API | Low 4 → Low 2 | A password can go into browser tools or logs | Own error format | Backend | Not in the reply |
 | F11 | Private API replies had no cache rule. `E5` | API | Low 4 → Low 2 | A shared computer can keep private data | `Cache-Control: no-store` | Backend | Header is present |
 | F12 | Declared scrapers and attack tools were served. `L2` | Edge | Low 4 → Low 2 | Free copies for AI crawlers | Block list | DevOps | 200 → 403 |
+| F19 | About 16 logins at the same time used all API memory and stopped the API. Anyone could cause this without an account. Found by the [load test](LOAD_TEST.md) | API | Critical 16 → Low 4 | No user can log in or use the site | Maximum 4 password checks at the same time | Backend | 50 logins: 0 successful → 50, and no restart |
+| F20 | All users behind one address shared one rate limit | Edge | Medium 9 → Low 4 | A school blocks itself | One limit for each session, and a higher limit for the address | DevOps | 50 users: 1043 of 1500 page refreshes rejected → 0 |
+
+F19 and F20 were found on `v7` and fixed in `v8`. The other fixes passed again on `v8` ([retest](../evidence/task4-security-retest.txt)).
 
 F08 was measured on `v7` with the controls off, because the gallery is new in `v6`.
 
