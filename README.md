@@ -17,32 +17,55 @@ docker compose up -d --build    # starts everything
 
 Open <http://localhost:8080> and create an account with a test email, such as `asha@example.test`. A new account gets 10 credits.
 
+## Where to find each deliverable
+
+| Deliverable | Files |
+|---|---|
+| 1. Code, worker, queue, infrastructure, CI/CD, scripts | [app/](app), [proxy/](proxy), [docker-compose.yml](docker-compose.yml), [ci.yml](.github/workflows/ci.yml), [scripts/](scripts), [load/](load) |
+| 2. Architecture visuals | [System architecture](docs/architecture.png), [trust boundaries](docs/trust-boundaries.png). The editable source is in this file and in [SECURITY.md](docs/SECURITY.md) |
+| 3. Monitoring evidence | [Dashboard](evidence/task3-dashboard-alert-firing.png), [alert firing](evidence/task3-alertmanager.png), [detection time](evidence/task3-incident-detection.txt) |
+| 4. Security evidence | [Risk assessment](evidence/task6-risk-assessment.png), [findings register](docs/FINDINGS.md), [before](evidence/task6-security-before.txt) and [after](evidence/task6-security-after.txt) |
+| 5. Test reports | [Load test](docs/LOAD_TEST.md), [security method and results](docs/FINDINGS.md), [scraping test](evidence/task6-scraping.txt) |
+| 6. Incident postmortem | [POSTMORTEM.md](docs/POSTMORTEM.md) |
+| 7. Runbooks | [Setup](#start), [deployment and rollback](#deploy-and-roll-back), [incident response](docs/INCIDENT_RESPONSE.md), [alerts](docs/ALERTS.md), [known limitations](#known-limitations) |
+| The question on page 5 | [Answer](docs/SECURITY.md#the-question-on-page-5) |
+| AI disclosure | [AI_USAGE.md](AI_USAGE.md) |
+
 ## Architecture
 
 ```mermaid
 flowchart LR
   user([Browser]) -->|":8080"| proxy
-  subgraph edge[Edge network]
-    proxy[Nginx proxy<br/>frontend]
+  subgraph edge[Edge security]
+    proxy[Nginx<br/>frontend, rate limits,<br/>block list, trap address]
   end
   proxy -->|/api| api
   subgraph backend[Internal network, no route from outside]
-    api[API<br/>FastAPI] --> pg[(Postgres<br/>jobs, credits)]
+    api[API, FastAPI<br/>login, owner check, bot check] --> pg[(Postgres<br/>jobs, credits,<br/>Row Level Security)]
     api --> redis[(Redis<br/>queue)]
-    redis --> worker[Worker<br/>RQ]
+    redis --> worker[Workers, RQ<br/>simulated video]
     worker --> pg
-    rec[Reconciler] --> pg
+    rec[Reconciler<br/>repairs lost jobs] --> pg
     rec --> redis
   end
   subgraph monitoring[Monitoring network]
-    probe[Probe<br/>synthetic user] --> proxy
+    probe[Probe<br/>synthetic user]
     prom[Prometheus] --> am[Alertmanager] --> recv[Alert receiver]
     graf[Grafana] --> prom
   end
+  probe --> proxy
+  prom -.->|metrics| proxy
   prom -.->|metrics| api
   prom -.->|metrics| rec
   prom -.->|metrics| probe
+  subgraph ci[GitHub Actions]
+    gates[Tests, secret scan,<br/>dependency scan, image scan,<br/>live test of a temporary copy]
+  end
+  gates -->|passed| deploy[Operator runs deploy.sh<br/>smoke test, auto-restore]
+  deploy -.->|new version| proxy
 ```
+
+Picture: [architecture.png](docs/architecture.png). The trust boundaries are in [docs/SECURITY.md](docs/SECURITY.md#trust-boundaries) ([picture](docs/trust-boundaries.png)).
 
 Users can reach only the proxy. Grafana, Prometheus, and Alertmanager have ports for the operator. All ports are open on `127.0.0.1` only.
 
@@ -223,6 +246,7 @@ Measured on 29 and 30 December 2026 on one Ubuntu 24.04 laptop (12 CPU threads, 
 
 | File | Shows |
 |---|---|
+| [final-check.txt](evidence/final-check.txt) | A new clone started, deployed, and tested. The incident detected again on `v11` |
 | [task1-automatic-tests.txt](evidence/task1-automatic-tests.txt) | 45 tests: credits, retries, crash recovery, access, monitoring, security |
 | [task1-live-verification.txt](evidence/task1-live-verification.txt) | All workers killed during real jobs, then recovery, credits, and a log trace. Repeat it with `python3 scripts/verify_live.py` |
 | [task2-deploy-rollback.txt](evidence/task2-deploy-rollback.txt) | Good deployment, a planned bad frontend that the smoke test stops, and a manual rollback |
@@ -247,7 +271,6 @@ Measured on 29 and 30 December 2026 on one Ubuntu 24.04 laptop (12 CPU threads, 
 ## Known limitations
 
 - The smoke test runs after the new version is live. In the evidence, users could get the bad frontend for less than one minute. A test before the switch (blue-green deployment) would prevent this.
-
 - Alerts go to a local log, not to a person. Production needs Slack, email, or a pager.
 - Monitoring runs on the same machine as the app. If the machine stops, no alert is sent. An external uptime check would find this.
 - There is no central log storage. Docker deletes the logs of a container when a deployment replaces it, so `trace.py` finds only newer entries. Loki would solve this.
@@ -256,4 +279,6 @@ Measured on 29 and 30 December 2026 on one Ubuntu 24.04 laptop (12 CPU threads, 
 - One worker processes one job at a time. Set `WORKER_REPLICAS` for more. The number does not follow the queue length automatically.
 - A crash in the short time between the provider call and the save of its ID can cause one more paid call. A real provider must receive the attempt ID as its idempotency key.
 - There is no HTTPS on the local setup. Email addresses are not verified.
+- Only our own images are free of known correctable vulnerabilities. The images of Grafana, Prometheus, Alertmanager, Postgres, and Redis need updates (F23).
+- The edge is Nginx and not Cloudflare, because the demo has no public domain. [SECURITY.md](docs/SECURITY.md) contains the equivalent Cloudflare rules.
 - Secrets are environment variables in `.env`. A production system must use a secrets manager.

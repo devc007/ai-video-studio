@@ -35,6 +35,8 @@ flowchart LR
   G -.->|metrics| T2
 ```
 
+Picture: [trust-boundaries.png](trust-boundaries.png)
+
 | Boundary | Threat | Control |
 |---|---|---|
 | ① Internet to edge | Flood, scanners, scrapers | Rate limits, block list, request size and time limits |

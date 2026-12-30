@@ -1,0 +1,25 @@
+Final check, 30 December 2026 (IST)
+
+1. A new clone of this repository, with the steps of the README and of the CI job 'live':
+[19:07:12] README start: exit 0
+[19:07:13] smoke test: exit 0
+[19:07:54] deploy.sh ci: exit 0
+[19:07:54] DEPLOYED ci
+[19:09:02] security test: exit 0
+RESULT  22 pass, 0 fail, 0 not applicable
+[19:09:14] fresh stack removed
+
+The Docker build used the local cache, so this does not test the download of the packages.
+
+2. The fictional incident again, on version v11:
+Before the test: the probe passes and no alert timer runs
+[   0s] The bad frontend is live (19:10:56)
+[   3s] The live page calls http://localhost:8000/api
+[  97s] ALERT FrontendCannotReachApi arrived after 96 s
+[ 201s] ALERT UsersActiveButNoVideoRequests arrived after 196 s
+[ 206s] 39 sign-ups worked, 39 Generate Video clicks failed
+[ 206s] PASS  FrontendCannotReachApi in less than 5 minutes
+[ 206s] PASS  UsersActiveButNoVideoRequests in less than 5 minutes
+[ 216s] The good frontend is live again
+[ 278s] RESOLVED message for FrontendCannotReachApi arrived
+[ 278s] DONE
