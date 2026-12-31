@@ -172,7 +172,7 @@ services:
     networks: [monitoring]
 
   grafana:
-    image: grafana/grafana:12.0.2
+    image: grafana/grafana:13.4.1
     <<: *tool
     environment:
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:?Run ./scripts/init-env.sh}
