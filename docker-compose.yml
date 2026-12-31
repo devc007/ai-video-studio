@@ -135,7 +135,7 @@ services:
       start_period: 15s
 
   prometheus:
-    image: prom/prometheus:v3.5.0
+    image: prom/prometheus:v3.17.0
     <<: *tool
     command:
       - --config.file=/etc/prometheus/prometheus.yml
