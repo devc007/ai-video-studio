@@ -82,7 +82,7 @@ Run 2 shows why a higher rate limit alone is wrong: with the limits off, all 50 
 
 - A login waits longer in a rush: up to 3.3 seconds in this test.
 - One address can now try more passwords for *different* accounts. The block after 10 failures protects one account, and the `PasswordGuessing` alert shows a larger attack.
-- Creating a job was slower in run 3 than in run 2 (510 ms and 321 ms). The probable cause is that 25 workers start jobs on the same laptop at that moment. I did not measure this separately.
+- Creating a job was slower in run 3 than in run 2 (510 ms and 321 ms). The probable cause is that 25 workers start jobs on the same laptop at that moment. This was not measured separately.
 
 ## How many workers are necessary?
 

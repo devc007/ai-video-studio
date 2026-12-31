@@ -36,7 +36,7 @@ At 10:05, a new frontend version was deployed by hand. It called `http://localho
 
 **The failure:** the build put a development address into the production frontend, and nothing between the build and the users checked it. In a user's browser, `localhost` is the user's own computer. The requests never reached our API.
 
-**The lost credits have a second, separate cause.** The API never got these requests, so it cannot have deducted the credits. Something else did this before the generation started. We assume that the frontend tells the credit service directly. The assignment does not say this, so the team must confirm it. The design fault is the same in each case: *deduct a credit* and *create a job* were two separate steps, and nothing corrected the first when the second failed.
+**The lost credits have a second, separate cause.** The API never got these requests, so it cannot have deducted the credits. Something else did this before the generation started. We assume that the frontend tells the credit service directly. The incident record does not show this, so the team must confirm it. The design fault is the same in each case: *deduct a credit* and *create a job* were two separate steps, and nothing corrected the first when the second failed.
 
 **What made it worse:**
 
@@ -93,7 +93,7 @@ We watched the servers, but not the thing that users want: a finished video. The
 7. **Confirm** that each balance is equal to the sum of its credit records.
 8. **Tell each affected user**, also those who did not complain. Do not ask them to prove the loss.
 
-I tested the script in a temporary database with 312 failed deductions from 140 fictional users, and 2 refunds by hand. It made 310 refunds. A second run made 0. A success, a running job, and an earlier failure got no refund ([evidence](../evidence/task5-refund-test.txt)). If the real system has no link between a deduction and its generation, compare the numbers for each user, and check the differences by hand.
+The script was tested in a temporary database with 312 failed deductions from 140 fictional users, and 2 refunds by hand. It made 310 refunds. A second run made 0. A success, a running job, and an earlier failure got no refund ([evidence](../evidence/task5-refund-test.txt)). If the real system has no link between a deduction and its generation, compare the numbers for each user, and check the differences by hand.
 
 > **Message to users:** On Friday from 10:20 to 14:10, Generate Video did not work. This was our error. You lost [N] credits, and we have returned them to your account. You do not need to do anything. We are sorry.
 

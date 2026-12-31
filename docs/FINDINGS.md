@@ -1,7 +1,7 @@
 # Findings register
 
 - **Method:** `scripts/security_test.py` on version `v5` (before) and `v7` (after), and `scripts/scrape_test.py` on `v7` with the controls off and on. All tests ran on this machine, against this application, with fictional users.
-- **Score:** likelihood (1–5) × impact (1–5). Critical ≥ 15, High 10–14, Medium 5–9, Low ≤ 4. The scores are my judgement, not a measurement.
+- **Score:** likelihood (1–5) × impact (1–5). Critical ≥ 15, High 10–14, Medium 5–9, Low ≤ 4. The scores are a judgement, not a measurement.
 - **Evidence:** [before](../evidence/task6-security-before.txt), [after](../evidence/task6-security-after.txt), [scraping](../evidence/task6-scraping.txt). `A4`, `D1`, and similar codes are the test numbers.
 - **Owners** are roles in a fictional team.
 

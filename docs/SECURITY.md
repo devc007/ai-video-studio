@@ -148,7 +148,7 @@ These Cloudflare settings are a plan. They were not tested here.
 
 > If an AI browser agent or an unauthorized user interacts with a web application, how would you determine what they can see, what they can access, what they can extract and what controls would reduce that risk?
 
-An AI browser agent is a user with more speed and patience. It has the same rights as the session that it uses. Thus I test the application with that session, not with the user interface.
+An AI browser agent is a user with more speed and patience. It has the same rights as the session that it uses. Thus the tests use that session directly, not the user interface.
 
 | Question | Method | Result here |
 |---|---|---|
