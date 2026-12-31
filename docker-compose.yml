@@ -151,7 +151,7 @@ services:
     mem_limit: 512m
 
   alertmanager:
-    image: prom/alertmanager:v0.28.1
+    image: prom/alertmanager:v0.35.1
     <<: *tool
     command:
       - --config.file=/etc/alertmanager/alertmanager.yml
